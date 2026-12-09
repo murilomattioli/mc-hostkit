@@ -1,5 +1,7 @@
 [English](README.md) · Português (Brasil)
 
+<p align="center"><img src="docs/img/mchostkit-logo.svg" alt="Logo do MCHostKit" width="128"></p>
+
 # MCHostKit
 
 Hospede um servidor de Minecraft Java Edition para os amigos no seu próprio PC com Windows. Tudo fica num painel só, a **Central**: ligar o servidor, convidar pessoas, escolher o mundo e fazer backups.

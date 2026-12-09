@@ -1,5 +1,7 @@
 English · [Português (Brasil)](README.pt-BR.md)
 
+<p align="center"><img src="docs/img/mchostkit-logo.svg" alt="MCHostKit logo" width="128"></p>
+
 # MCHostKit
 
 Host a Minecraft Java Edition server for your friends on your own Windows PC. Everything is in one panel, the **Central**: start the server, invite people, choose the world and make backups.
