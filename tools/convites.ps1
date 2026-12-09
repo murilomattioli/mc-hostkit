@@ -245,6 +245,21 @@ function Start-TunelReserva([int]$portaLocal) {
   return $p
 }
 
+# Confere de fora se o link já abre, antes de mostrá-lo. O nome novo da Cloudflare leva alguns segundos
+# para existir; quem abre antes recebe "site não encontrado", e o roteador guarda essa resposta por um tempo.
+# Pergunta o endereço direto ao DNS da Cloudflare (1.1.1.1), sem passar pelo do PC, para não guardar o erro aqui.
+# Roda o curl à parte: a página só responde enquanto o laço principal está livre.
+function Start-ChecagemLink([string]$url) {
+  $curl = Join-Path $env:WINDIR 'System32\curl.exe'
+  if (-not (Test-Path $curl)) { return 'sem-curl' }
+  $h = ([uri]$url).Host
+  $ip = try { (Resolve-DnsName $h -Server 1.1.1.1 -DnsOnly -Type A -QuickTimeout -ErrorAction Stop | Where-Object IP4Address | Select-Object -First 1).IP4Address } catch { $null }
+  if (-not $ip) { return $null }
+  $si = New-Object Diagnostics.ProcessStartInfo($curl, "-s -o NUL -w %{http_code} --max-time 10 --resolve ${h}:443:$ip $url/ok")
+  $si.UseShellExecute = $false; $si.CreateNoWindow = $true; $si.RedirectStandardOutput = $true
+  return [Diagnostics.Process]::Start($si)
+}
+
 function Get-HtmlSeguro([string]$t) { return [Net.WebUtility]::HtmlEncode($t) }
 
 function Get-PaginaConvite([string]$corpo) {
@@ -320,6 +335,8 @@ function Invoke-ServicoConvites($st, [int]$porta, [string]$fonte) {
   $http.Prefixes.Add("http://localhost:$porta/")
   $http.Start()
   $cf = $null; $reserva = $null; $repasse = $null; $linha = $null; $inicioReserva = $null
+  # Link recebido, mas ainda sem confirmar que abre de fora (ver Start-ChecagemLink).
+  $candidato = $null; $checagem = $null; $inicioChecagem = $null; $proxChecagem = Get-Date
   try {
     $st.fase = 'baixando'
     Install-Cloudflared
@@ -346,7 +363,7 @@ function Invoke-ServicoConvites($st, [int]$porta, [string]$fonte) {
     $ultimaChecagem = Get-Date
     $janela = New-Object Collections.Generic.Queue[datetime]
     while (-not $st.parar) {
-      if (-not $st.url -and -not $reserva -and (Test-Path $log)) {
+      if (-not $st.url -and -not $candidato -and -not $reserva -and (Test-Path $log)) {
         try {
           # O cloudflared mantém o log aberto: lê compartilhando o arquivo.
           $fs = [IO.File]::Open($log, 'Open', 'Read', 'ReadWrite, Delete')
@@ -356,13 +373,15 @@ function Invoke-ServicoConvites($st, [int]$porta, [string]$fonte) {
               $trocasNome++
               try { $cf.Kill(); $cf.WaitForExit(3000) } catch { }
               $cf = & $iniciarCf; $inicioCf = Get-Date
-            } else { $st.url = $Matches[0]; $st.fase = 'no-ar' }
+            } else { $candidato = $Matches[0]; $inicioChecagem = Get-Date }
           }
         } catch { }
       }
-      # Cloudflare recusou (quase sempre limite de links novos) ou demorou: passa para a reserva.
-      if (-not $st.url -and -not $reserva -and ($cf.HasExited -or ((Get-Date) - $inicioCf).TotalSeconds -ge 40)) {
+      # Cloudflare recusou (quase sempre limite de links novos), demorou ou deu um link que não abre: passa para a reserva.
+      if (-not $st.url -and -not $reserva -and ($cf.HasExited -or (-not $candidato -and ((Get-Date) - $inicioCf).TotalSeconds -ge 40) -or
+          ($candidato -and ((Get-Date) - $inicioChecagem).TotalSeconds -ge 45))) {
         if (-not $cf.HasExited) { try { $cf.Kill() } catch { } }
+        $candidato = $null; if ($checagem -is [Diagnostics.Process]) { try { $checagem.Kill() } catch { } }; $checagem = $null
         Remove-Item (Join-Path (Get-PastaConvites) 'cloudflared.pid') -Force -ErrorAction SilentlyContinue
         $repasse = New-Object KitRepasseHost($porta)
         $reserva = Start-TunelReserva $repasse.Porta
@@ -373,15 +392,32 @@ function Invoke-ServicoConvites($st, [int]$porta, [string]$fonte) {
       if ($reserva) {
         # Lê a saída sempre, para o ssh não travar com o buffer cheio.
         while ($linha.IsCompleted -and $null -ne $linha.Result) {
-          if (-not $st.url -and $linha.Result -match 'https://[a-z0-9-]+(\.[a-z0-9-]+)*\.lhr\.life') { $st.url = $Matches[0]; $st.fase = 'no-ar' }
+          if (-not $st.url -and -not $candidato -and $linha.Result -match 'https://[a-z0-9-]+(\.[a-z0-9-]+)*\.lhr\.life') { $candidato = $Matches[0]; $inicioChecagem = Get-Date }
           $linha = $reserva.StandardOutput.ReadLineAsync()
         }
-        if ($reserva.HasExited -or (-not $st.url -and ((Get-Date) - $inicioReserva).TotalSeconds -ge 40)) {
+        # A reserva é a última opção: se a checagem não confirmar a tempo, mostra o link assim mesmo.
+        if ($candidato -and -not $st.url -and ((Get-Date) - $inicioChecagem).TotalSeconds -ge 45) { $st.url = $candidato; $st.fase = 'no-ar' }
+        if ($reserva.HasExited -or (-not $st.url -and -not $candidato -and ((Get-Date) - $inicioReserva).TotalSeconds -ge 40)) {
           if (-not $st.url) { throw 'Nenhum serviço de link respondeu agora. Espere uns minutos.' }
           throw 'O link do convite caiu.'
         }
       } elseif ($st.url -and $cf.HasExited) {
         throw 'O link do convite caiu.'
+      }
+      if ($candidato -and -not $st.url) {
+        if ($checagem -is [Diagnostics.Process]) {
+          if ($checagem.HasExited) {
+            $cod = $checagem.StandardOutput.ReadToEnd().Trim(); $checagem.Dispose(); $checagem = $null
+            if ($cod -eq '204') { $st.url = $candidato; $st.fase = 'no-ar' } else { $proxChecagem = (Get-Date).AddSeconds(2) }
+          }
+        } elseif ((Get-Date) -ge $proxChecagem) {
+          $checagem = Start-ChecagemLink $candidato
+          if ($checagem -eq 'sem-curl') {
+            # Windows sem curl: só espera o nome novo se espalhar.
+            $checagem = $null
+            if (((Get-Date) - $inicioChecagem).TotalSeconds -ge 15) { $st.url = $candidato; $st.fase = 'no-ar' }
+          } elseif (-not $checagem) { $proxChecagem = (Get-Date).AddSeconds(2) }
+        }
       }
       if (((Get-Date) - $ultimaChecagem).TotalSeconds -ge 10) {
         $ultimaChecagem = Get-Date
@@ -398,6 +434,7 @@ function Invoke-ServicoConvites($st, [int]$porta, [string]$fonte) {
     $st.fase = 'erro'; $st.erro = $_.Exception.Message
   } finally {
     $st.url = ''
+    if ($checagem -is [Diagnostics.Process]) { try { if (-not $checagem.HasExited) { $checagem.Kill() } } catch { } }
     if ($cf -and -not $cf.HasExited) { try { $cf.Kill() } catch { } }
     if ($reserva -and -not $reserva.HasExited) { try { $reserva.Kill() } catch { } }
     if ($repasse) { $repasse.Parar() }
@@ -426,9 +463,10 @@ function Send-PaginaConvite($ctx, [int]$status, [string]$corpo) {
 # Só três caminhos existem: a fonte, a página de um convite (GET) e o envio do formulário (POST).
 function Invoke-PedidoConvite($ctx, [string]$fonte, $janela) {
   $req = $ctx.Request
-  $langs = @($req.UserLanguages)
+  $langs = @($req.UserLanguages | Where-Object { $_ })
   $Script:ConviteLang = if ($langs.Count -and "$($langs[0])" -notlike 'pt*') { 'en' } else { 'pt' }
   $caminho = $req.Url.AbsolutePath
+  if ($caminho -eq '/ok') { Send-RespostaConvite $ctx 204 ([byte[]]@()) 'text/plain'; return }
   if ($caminho -eq '/fonte.ttf' -and $req.HttpMethod -eq 'GET' -and (Test-Path $fonte)) {
     Send-RespostaConvite $ctx 200 ([IO.File]::ReadAllBytes($fonte)) 'font/ttf'; return
   }
