@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCHostKit</title>
+<style>
+  @font-face { font-family:Monocraft; src:url('Monocraft.ttf') format('truetype'); font-display:block; }
+  :root { color-scheme:dark; --verde:#55ff55; --vermelho:#ff5555; --apagado:#b0b0b8; }
+  html, body { height:100%; margin:0; background:#18181b; color:#fff; font-family:Monocraft, 'Segoe UI', sans-serif; font-size:14px; }
+  main { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px; box-sizing:border-box; text-align:center; }
+  img { width:96px; height:96px; image-rendering:pixelated; }
+  h1 { margin:0; font-size:22px; font-weight:normal; text-shadow:2px 2px #3f3f3f; }
+  .barra { width:min(260px, 80vw); height:14px; border:2px solid #000; background:#0c0c0e; overflow:hidden; }
+  .barra i { display:block; height:100%; width:30%; background:var(--verde); box-shadow:inset 2px 2px #9dff9d, inset -2px -2px #2a9a2a; animation:anda 1.2s steps(12) infinite; }
+  @keyframes anda { from { transform:translateX(-100%); } to { transform:translateX(340%); } }
+  p { margin:0; color:var(--apagado); }
+  pre { display:none; margin:0; max-width:min(640px, 90vw); white-space:pre-wrap; text-align:left; color:var(--vermelho); background:#0c0c0e; border:2px solid #000; padding:12px; font:12px/1.5 Consolas, monospace; }
+  .erro .barra { display:none; }
+  .erro pre { display:block; }
+  @media (prefers-reduced-motion:reduce) { .barra i { animation:none; width:100%; } }
+</style>
+</head>
+<body>
+<main id="tela">
+  <img src="icone.png" alt="">
+  <h1>MCHostKit</h1>
+  <div class="barra" role="progressbar" aria-label="Abrindo a Central"><i></i></div>
+  <p id="msg">Abrindo a Central...</p>
+  <pre id="erro"></pre>
+</main>
+<script>
+  // O app chama esta função quando a Central não abre.
+  window.mostrarErro = (txt) => {
+    document.getElementById('tela').classList.add('erro');
+    document.getElementById('msg').textContent = 'A Central não abriu. Feche o app e tente de novo.';
+    document.getElementById('erro').textContent = txt;
+  };
+</script>
+</body>
+</html>
