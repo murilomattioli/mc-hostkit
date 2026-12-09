@@ -52,7 +52,7 @@ O dia a dia fica no topo: estado do servidor, jogadores online, tempo ligado, me
 
 | Bloco | O que faz |
 | --- | --- |
-| **Jogadores** | Só entra quem está nesta lista. A coroa verde marca quem é admin e pode usar comandos. O envelope cria um link de convite. |
+| **Jogadores** | Só entra quem está nesta lista. A coroa verde marca quem é admin e pode usar comandos. O envelope cria um link de convite. A chave cria um link de senha nova para aquele jogador. |
 | **Console** | Mostra o que o servidor escreve e manda comandos, como `time set day`. |
 | **Mundo** | Mundo atual, backup e a pasta do mundo. **Trocar de mundo** fica recolhido. |
 | **Configurações** | Nome na lista, número de jogadores, memória, quantos backups guardar e as regras. |
@@ -139,9 +139,18 @@ O texto vermelho mostra o motivo. Feche o app e abra de novo. Se o erro continua
 </details>
 
 <details>
+<summary>Um amigo perdeu a senha</summary>
+
+1. Em **Jogadores**, clique na chave ao lado do nome do amigo e copie o link.
+2. Mande o link para o amigo. Ele abre a página e escolhe uma senha nova.
+3. A senha antiga para de valer. O link vale uma vez só, por 7 dias.
+
+</details>
+
+<details>
 <summary>O link de convite não abre</summary>
 
-A Cloudflare limita quantos links novos dá para criar em pouco tempo. Espere alguns minutos antes de tentar de novo: tentar várias vezes seguidas faz o bloqueio durar mais.
+A Central só mostra o link depois que ele abre pela internet, o que pode levar até um minuto. A Cloudflare limita quantos links novos dá para criar em pouco tempo. Espere alguns minutos antes de tentar de novo: tentar várias vezes seguidas faz o bloqueio durar mais.
 
 </details>
 

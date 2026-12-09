@@ -117,7 +117,7 @@ function Get-EstadoConvites {
   $usados = @(Read-Convites | Where-Object { $_.usadoPor } | Sort-Object usadoEm -Descending | Select-Object -First 5)
   return [ordered]@{
     fase = $(if ($abertos.Count) { [string]$st.fase } else { '' }); erro = [string]$st.erro
-    abertos = @($abertos | Sort-Object criado -Descending | ForEach-Object { [ordered]@{ token = $_.token; criado = $_.criado; expira = $_.expira; link = $(if ($url) { "$url/c/$($_.token)" } else { '' }) } })
+    abertos = @($abertos | Sort-Object criado -Descending | ForEach-Object { [ordered]@{ token = $_.token; nick = [string]$_.nick; criado = $_.criado; expira = $_.expira; link = $(if ($url) { "$url/c/$($_.token)" } else { '' }) } })
     usados = @($usados | ForEach-Object { [ordered]@{ nick = $_.usadoPor; quando = $_.usadoEm } })
   }
 }
@@ -329,9 +329,18 @@ function Invoke-Api($ctx, [string]$acao) {
     }
     'convite-criar' {
       if (-not (Test-ServidorInstalado)) { throw 'Crie o servidor primeiro.' }
-      [void](New-Convite)
+      # Com nick: link de senha nova para um jogador que já está na lista.
+      $nick = [string]$q.nick
+      if ($nick) {
+        if (-not (Test-NomeJogador $nick)) { throw 'Nome inválido (3 a 16 letras, números ou _).' }
+        $lista = @(Get-ListaJson 'whitelist.json') + @(Get-ListaJson 'ops.json')
+        if (-not @($lista | Where-Object { ([string]$_.name).ToLower() -eq $nick.ToLower() }).Count) { throw "$nick não está na lista." }
+        $nick = [string](@($lista | Where-Object { ([string]$_.name).ToLower() -eq $nick.ToLower() })[0].name)
+      }
+      [void](New-Convite $nick)
       if ($Script:Convite.fase -eq 'erro') { $Script:Convite.fase = '' }
       Start-ServicoConvites
+      if ($nick) { return "Link de senha nova para $nick criado. Copie quando ficar verde." }
       return 'Convite criado. Copie o link quando ficar verde.'
     }
     'convite-cancelar' {

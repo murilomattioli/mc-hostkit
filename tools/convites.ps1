@@ -40,18 +40,21 @@ function Test-ConviteAberto($c) {
 
 function Get-ConvitesAbertos { return @(Read-Convites | Where-Object { Test-ConviteAberto $_ }) }
 
-function New-Convite {
+# Com $nick, o link serve para o jogador escolher uma senha nova (perdeu a senha). Sem, é convite de conta nova.
+function New-Convite([string]$nick = '') {
   $b = New-Object byte[] 18
   [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
   $token = [Convert]::ToBase64String($b).Replace('+', '-').Replace('/', '_').TrimEnd('=')
   $agora = Get-Date
-  $c = [pscustomobject]@{ token = $token; criado = $agora.ToString('o'); expira = $agora.AddDays($Script:ConviteDias).ToString('o'); usadoPor = ''; usadoEm = ''; revogado = $false; tentativas = 0 }
+  $c = [pscustomobject]@{ token = $token; criado = $agora.ToString('o'); expira = $agora.AddDays($Script:ConviteDias).ToString('o'); usadoPor = ''; usadoEm = ''; revogado = $false; tentativas = 0; nick = $nick }
   Use-ConvitesTrava {
     # Guarda só os últimos 30 já encerrados, para o arquivo não crescer para sempre.
     $todos = @(Read-Convites)
     $abertos = @($todos | Where-Object { Test-ConviteAberto $_ })
     $fechados = @($todos | Where-Object { -not (Test-ConviteAberto $_) } | Sort-Object criado -Descending | Select-Object -First 30)
     if ($abertos.Count -ge 20) { throw 'Já tem 20 convites abertos. Cancele alguns antes de criar outro.' }
+    # Só um link de senha por jogador: o novo cancela o anterior.
+    if ($nick) { foreach ($v in @($abertos | Where-Object { $_.nick -and ([string]$_.nick).ToLower() -eq $nick.ToLower() })) { $v.revogado = $true } }
     Save-Convites (@($abertos) + @($c) + @($fechados))
   }
   return $c
@@ -120,6 +123,17 @@ $Script:ConviteEn = @{
   'Muitas tentativas agora. Espere um minuto.' = 'Too many attempts right now. Wait a minute.'
   '<h1>Pedido grande demais</h1>' = '<h1>Request too large</h1>'
   'peça o endereço a quem te convidou' = 'ask the person who invited you for the address'
+  'Nova senha' = 'New password'
+  'Para o servidor <b>{0}</b>. Escolha uma senha nova para a conta <b>{1}</b>.' = 'For the server <b>{0}</b>. Choose a new password for the account <b>{1}</b>.'
+  'Nick' = 'Username'
+  'Senha nova' = 'New password'
+  'Salvar a senha' = 'Save the password'
+  'O link vale uma vez só.' = 'The link works only once.'
+  'A senha nova já vale.' = 'Your new password works now.'
+  'Ao entrar, digite <b>/login</b> e a senha nova no chat.' = 'When you join, type <b>/login</b> and your new password in the chat.'
+  'Este link já foi usado.' = 'This link has already been used.'
+  'Este link não vale mais (expirou ou foi cancelado).' = 'This link is no longer valid (it expired or was cancelled).'
+  '<h1>Link encerrado</h1><p>{0} Peça outro para o dono do servidor.</p>' = '<h1>Link closed</h1><p>{0} Ask the server owner for a new one.</p>'
 }
 function Tc([string]$pt) { if ($Script:ConviteLang -eq 'en' -and $Script:ConviteEn.ContainsKey($pt)) { return $Script:ConviteEn[$pt] }; return $pt }
 
@@ -132,18 +146,22 @@ function Use-Convite([string]$token, [string]$nick, [string]$senha, [string]$sen
     if (-not $c -or -not (Test-ConviteAberto $c)) { return (Tc 'Este convite não vale mais. Peça outro para quem te convidou.') }
     $erro = ''
     $c.tentativas = [int]$c.tentativas + 1
+    # Link de senha nova: o nick vem do link, e a conta já existe de propósito.
+    $troca = [bool]$c.nick
+    if ($troca) { $nick = [string]$c.nick }
     if (-not (Test-NomeJogador $nick)) { $erro = Tc 'O nick precisa ter de 3 a 16 letras, números ou _ (sem espaço nem acento).' }
     elseif ($senha.Length -lt 6 -or $senha.Length -gt 64) { $erro = Tc 'A senha precisa ter de 6 a 64 caracteres.' }
     elseif ($senha -match '[\x00-\x1f\x7f]') { $erro = Tc 'A senha tem um caractere que não dá para digitar no jogo.' }
     elseif ($senha -cne $senha2) { $erro = Tc 'As duas senhas não são iguais.' }
     elseif (-not (Get-ProcessoServidor)) { $erro = Tc 'O servidor está desligado agora. Peça para ligarem e tente de novo (o convite continua valendo).' }
-    elseif (Test-NickJaExiste $nick) { $erro = (Tc 'O nick {0} já existe neste servidor. Escolha outro, ou peça a quem te convidou.') -f $nick }
+    elseif (-not $troca -and (Test-NickJaExiste $nick)) { $erro = (Tc 'O nick {0} já existe neste servidor. Escolha outro, ou peça a quem te convidou.') -f $nick }
     if (-not $erro) {
       try {
         # Senha entre aspas (o EasyAuth aceita espaço e símbolos assim); só \ e " precisam de escape.
         $q = '"' + $senha.Replace('\', '\\').Replace('"', '\"') + '"'
+        # Na conta que já existe, o "auth register" troca a senha (é o que o link de senha nova quer).
         [void](Invoke-Rcon "auth register $nick $q" 8000)
-        [void](Set-Permitido $nick $true)
+        if (-not $troca) { [void](Set-Permitido $nick $true) }
         $c.usadoPor = $nick; $c.usadoEm = (Get-Date).ToString('o')
       } catch { $erro = Tc 'O servidor não respondeu. Tente de novo em um minuto.' }
     }
@@ -286,8 +304,22 @@ small { color:#8d8d95; }
 "@
 }
 
-function Get-CorpoFormulario([string]$token, [string]$servidor, [string]$erro, [string]$nick) {
+function Get-CorpoFormulario([string]$token, [string]$servidor, [string]$erro, [string]$nick, [string]$nickTroca = '') {
   $e = if ($erro) { "<p class=`"erro`" role=`"alert`">$(Get-HtmlSeguro $erro)</p>" } else { '' }
+  if ($nickTroca) {
+    return @"
+<h1>$(Tc 'Nova senha')</h1>
+<p>$((Tc 'Para o servidor <b>{0}</b>. Escolha uma senha nova para a conta <b>{1}</b>.') -f (Get-HtmlSeguro $servidor), (Get-HtmlSeguro $nickTroca))</p>
+$e
+<form method="post" action="/c/$token" autocomplete="off" style="display:flex;flex-direction:column;gap:12px">
+<input type="text" name="usuario" value="$(Get-HtmlSeguro $nickTroca)" autocomplete="username" hidden>
+<label>$(Tc 'Senha nova')<input name="senha" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label>
+<label>$(Tc 'Repita a senha')<input name="senha2" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label>
+<button type="submit">$(Tc 'Salvar a senha')</button>
+</form>
+<small>$(Tc 'O link vale uma vez só.')</small>
+"@
+  }
   return @"
 <h1>$(Tc 'Você foi convidado')</h1>
 <p>$((Tc 'Para o servidor <b>{0}</b>. Escolha o nome que vai usar no jogo e uma senha.') -f (Get-HtmlSeguro $servidor))</p>
@@ -302,7 +334,15 @@ $e
 "@
 }
 
-function Get-CorpoPronto([string]$nick, [string]$endereco) {
+function Get-CorpoPronto([string]$nick, [string]$endereco, [bool]$troca = $false) {
+  if ($troca) {
+    return @"
+<h1>$((Tc 'Pronto, {0}!') -f (Get-HtmlSeguro $nick))</h1>
+<p>$(Tc 'A senha nova já vale.')</p>
+<p>$(Tc 'Ao entrar, digite <b>/login</b> e a senha nova no chat.')</p>
+<small>$(Tc 'Pode fechar esta página.')</small>
+"@
+  }
   return @"
 <h1>$((Tc 'Pronto, {0}!') -f (Get-HtmlSeguro $nick))</h1>
 <p>$(Tc 'Você já está na lista do servidor.')</p>
@@ -475,17 +515,22 @@ function Invoke-PedidoConvite($ctx, [string]$fonte, $janela) {
   $c = Read-Convites | Where-Object { $_.token -eq $token } | Select-Object -First 1
   $cfg = Read-ServidorConfig
   $nomeSrv = if ($cfg.motd) { [string]$cfg.motd } else { 'Minecraft' }
+  $nickTroca = if ($c) { [string]$c.nick } else { '' }
+  if ($c -and $nickTroca -and -not (Test-ConviteAberto $c)) {
+    $txt = if ($c.usadoPor) { Tc 'Este link já foi usado.' } else { Tc 'Este link não vale mais (expirou ou foi cancelado).' }
+    Send-PaginaConvite $ctx 410 ((Tc '<h1>Link encerrado</h1><p>{0} Peça outro para o dono do servidor.</p>') -f $txt); return
+  }
   if (-not $c -or -not (Test-ConviteAberto $c)) {
     $txt = if ($c -and $c.usadoPor) { Tc 'Este convite já foi usado.' } else { Tc 'Este convite não vale mais (expirou ou foi cancelado).' }
     Send-PaginaConvite $ctx 410 ((Tc '<h1>Convite encerrado</h1><p>{0} Peça outro para quem te convidou.</p>') -f $txt); return
   }
-  if ($req.HttpMethod -eq 'GET') { Send-PaginaConvite $ctx 200 (Get-CorpoFormulario $token $nomeSrv '' ''); return }
+  if ($req.HttpMethod -eq 'GET') { Send-PaginaConvite $ctx 200 (Get-CorpoFormulario $token $nomeSrv '' '' $nickTroca); return }
   if ($req.HttpMethod -ne 'POST') { Send-PaginaConvite $ctx 405 (Tc '<h1>Pedido inválido</h1>'); return }
 
   # Freio geral: no máximo 30 envios por minuto, de qualquer convite.
   $agora = Get-Date
   while ($janela.Count -and ($agora - $janela.Peek()).TotalSeconds -gt 60) { [void]$janela.Dequeue() }
-  if ($janela.Count -ge 30) { Send-PaginaConvite $ctx 429 (Get-CorpoFormulario $token $nomeSrv (Tc 'Muitas tentativas agora. Espere um minuto.') ''); return }
+  if ($janela.Count -ge 30) { Send-PaginaConvite $ctx 429 (Get-CorpoFormulario $token $nomeSrv (Tc 'Muitas tentativas agora. Espere um minuto.') '' $nickTroca); return }
   $janela.Enqueue($agora)
 
   if ($req.ContentLength64 -gt 4096) { Send-PaginaConvite $ctx 413 (Tc '<h1>Pedido grande demais</h1>'); return }
@@ -495,7 +540,8 @@ function Invoke-PedidoConvite($ctx, [string]$fonte, $janela) {
   $form = [Web.HttpUtility]::ParseQueryString([Text.Encoding]::UTF8.GetString($buf, 0, $n))
   $nick = ([string]$form['nick']).Trim(); $senha = [string]$form['senha']; $senha2 = [string]$form['senha2']
   $erro = Use-Convite $token $nick $senha $senha2
-  if ($erro) { Send-PaginaConvite $ctx 400 (Get-CorpoFormulario $token $nomeSrv $erro $nick); return }
+  if ($erro) { Send-PaginaConvite $ctx 400 (Get-CorpoFormulario $token $nomeSrv $erro $nick $nickTroca); return }
+  if ($nickTroca) { Send-PaginaConvite $ctx 200 (Get-CorpoPronto $nickTroca '' $true); return }
   $end = @(Get-EnderecosServidor | Where-Object { $_.tipo -notin @('Rede local') }) | Select-Object -First 1
   Send-PaginaConvite $ctx 200 (Get-CorpoPronto $nick $(if ($end) { $end.endereco } else { Tc 'peça o endereço a quem te convidou' }))
 }

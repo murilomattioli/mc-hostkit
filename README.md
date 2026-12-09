@@ -54,7 +54,7 @@ Daily use is at the top: server state, players online, uptime, memory and the ad
 
 | Block | What it does |
 | --- | --- |
-| **Players** | Only players on this list can join. The green crown marks admins, who can use commands. The envelope creates an invite link. |
+| **Players** | Only players on this list can join. The green crown marks admins, who can use commands. The envelope creates an invite link. The key creates a new password link for that player. |
 | **Console** | Shows the server output and sends commands such as `time set day`. |
 | **World** | Current world, backup and the world folder. **Switch world** is collapsed. |
 | **Settings** | Server list name, player limit, memory, how many backups to keep and the rules. |
@@ -141,9 +141,18 @@ The red text shows the reason. Close the app and open it again. If the error sta
 </details>
 
 <details>
+<summary>A friend lost their password</summary>
+
+1. In **Players**, click the key next to your friend's name and copy the link.
+2. Send the link to your friend. They open the page and pick a new password.
+3. The old password stops working. The link works once, for 7 days.
+
+</details>
+
+<details>
 <summary>The invite link does not open</summary>
 
-Cloudflare limits how many new links you can create in a short time. Wait a few minutes before you try again: many attempts in a row make the block last longer.
+The Central shows the link only after it opens from the internet, which can take up to a minute. Cloudflare limits how many new links you can create in a short time. Wait a few minutes before you try again: many attempts in a row make the block last longer.
 
 </details>
 

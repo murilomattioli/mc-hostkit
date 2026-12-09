@@ -423,9 +423,12 @@ function render() {
     const bOp = btIc('mini coroa' + (op ? ' verde' : ''), 'coroa', '', op ? 'Admin. Clique para tirar.' : 'Tornar admin (pode usar comandos)');
     bOp.setAttribute('aria-pressed', op);
     bOp.onclick = () => api('operador', { nome:n, incluir:!op });
+    // Perdeu a senha: o link deixa o jogador escolher uma nova, como no primeiro acesso.
+    const bS = btIc('mini', 'chave', '', 'Link de senha nova (para quem perdeu a senha)');
+    bS.onclick = () => api('convite-criar', { nick:n });
     const bX = btIc('mini', 'lixeira', '', 'Tirar da lista');
     bX.onclick = () => { if (confirm(`Tirar ${n} da lista? Ele não vai conseguir entrar.`)) api('permitido', { nome:n, incluir:false }); };
-    it.append(bOp, bX); jl.append(it);
+    it.append(bOp, bS, bX); jl.append(it);
   }
 
   // Mundo e backups
@@ -464,18 +467,26 @@ function renderConvites() {
   // Cada convite é a vaga do próximo jogador: com 2 na lista, o primeiro convite é o Jogador 3.
   const naLista = new Set([...E.permitidos, ...E.operadores]).size;
   const abertos = [...C.abertos].sort((a, b) => new Date(a.criado) - new Date(b.criado));
+  let vagas = 0; // links de senha nova não ocupam vaga
   const chave = JSON.stringify([C.fase, C.erro, naLista, abertos.map(c => c.token + c.link)]);
   box.classList.toggle('oculto', !abertos.length);
   if (box.dataset.chave === chave) return; // não recria a cada 2 s (a dica aberta sumiria)
   box.dataset.chave = chave; box.replaceChildren();
-  abertos.forEach((c, i) => {
+  abertos.forEach(c => {
     const dias = Math.max(0, Math.ceil((new Date(c.expira) - Date.now()) / 86400000));
     const it = el('div', 'item');
-    const ic = el('i'); ic.dataset.ic = 'carta';
-    const vaga = naLista + i + 1;
-    const nome = el('span', 'nome', `Convite: J${vaga}`); // J de Jogador; a coluna é estreita
-    nome.dataset.dica = `Vaga do Jogador ${vaga}.\nVira o nick do amigo quando ele usar o link.`;
-    nome.setAttribute('aria-label', `Convite para o jogador ${vaga}`);
+    const ic = el('i'); ic.dataset.ic = c.nick ? 'chave' : 'carta';
+    let nome;
+    if (c.nick) {
+      nome = el('span', 'nome', c.nick); // a chave já diz que é senha; a coluna é estreita
+      nome.setAttribute('aria-label', `Senha nova: ${c.nick}`);
+      nome.dataset.dica = `Link para ${c.nick} escolher uma senha nova.\nA senha antiga para de valer quando o link for usado.`;
+    } else {
+      const vaga = naLista + ++vagas;
+      nome = el('span', 'nome', `Convite: J${vaga}`); // J de Jogador; a coluna é estreita
+      nome.dataset.dica = `Vaga do Jogador ${vaga}.\nVira o nick do amigo quando ele usar o link.`;
+      nome.setAttribute('aria-label', `Convite para o jogador ${vaga}`);
+    }
     const det = el('span', 'det', dias <= 1 ? 'vence hoje' : `${dias} dias`); det.dataset.dica = 'Vence em ' + quando(c.expira);
     const bC = btIc('mini verde', 'copiar', '', c.link ? 'Copiar o link para mandar ao amigo' : 'O link aparece em instantes');
     bC.disabled = !c.link; bC.onclick = () => copiar(c.link, 'Link copiado. Mande para o amigo.');
