@@ -1,6 +1,7 @@
 ﻿# MC SplitKit - Central: site local (só neste PC) com a Galeria de construções e o controle do servidor.
 # Abre em http://localhost:<porta>/. O acesso exige o link com a chave gerado pelo painel (cookie HttpOnly).
-param([switch]$Abrir)
+# -Imprimir: escreve "LINK <url>" na saída quando a Central estiver pronta (usado pelo app MCHostKit).
+param([switch]$Abrir, [switch]$Imprimir)
 
 . "$PSScriptRoot\common.ps1"
 . "$PSScriptRoot\servidor.ps1"
@@ -17,7 +18,8 @@ $linkEntrar = "$base/entrar?t=$token"
 # Já está aberta? Então só abre o navegador.
 $teste = New-Object Net.Sockets.TcpClient
 try { $teste.Connect('127.0.0.1', $porta); $jaAberta = $true } catch { $jaAberta = $false } finally { $teste.Close() }
-if ($jaAberta) { if ($Abrir) { Start-Process $linkEntrar }; return }
+function Write-LinkPronto { if ($Imprimir) { [Console]::Out.WriteLine("LINK $linkEntrar"); [Console]::Out.Flush() } }
+if ($jaAberta) { Write-LinkPronto; if ($Abrir) { Start-Process $linkEntrar }; return }
 
 $mc = Get-PastaMinecraft
 $pastaWww = Join-Path (Split-Path -Parent $PSScriptRoot) 'central'
@@ -27,6 +29,7 @@ $pastaFontes = Join-Path (Split-Path -Parent $PSScriptRoot) 'assets\fonts'
 $http = New-Object Net.HttpListener
 $http.Prefixes.Add("$base/")
 $http.Start()
+Write-LinkPronto
 if ($Abrir) { Start-Process $linkEntrar }
 
 # ---------- tarefas demoradas (criar, desligar, backup...) rodam em segundo plano ----------
