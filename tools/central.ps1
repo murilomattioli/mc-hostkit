@@ -183,7 +183,7 @@ $Script:AbasCentral = @(
   @('saves', 'Mundos', 'disco', 'Seus mundos: backup, usar no servidor, mudar de disco')
 )
 function Get-NavCentral([string]$aba) {
-  $h = '<nav class="central-nav" data-aba="' + $aba + '" aria-label="Abas da Central"><span class="marca"><i data-ic="bloco"></i>MCHostKit</span>'
+  $h = '<nav class="central-nav" data-aba="' + $aba + '" aria-label="Abas da Central"><span class="marca"><img src="/logo.svg" alt="" width="22" height="22">MCHostKit</span>'
   foreach ($a in $Script:AbasCentral) {
     $on = if ($a[0] -eq $aba) { ' class="on" aria-current="page"' } else { '' }
     $h += '<a href="/' + $a[0] + '"' + $on + ' data-dica="' + $a[3] + '" aria-label="' + $a[1] + '"><i data-ic="' + $a[2] + '"></i><span class="rot">' + $a[1] + '</span></a>'
@@ -570,6 +570,7 @@ while ($http.IsListening -and -not $Script:Sair) {
       }
       '^/mandar\.js$' { Send-Arquivo $ctx $pastaWww 'mandar.js' }
       '^/ui\.js$' { Send-Arquivo $ctx $pastaWww 'ui.js' }
+      '^/logo\.svg$' { Send-Arquivo $ctx $pastaWww 'logo.svg' }
       '^/central\.css$' { Send-Arquivo $ctx $pastaWww 'central.css' }
       '^/api/log$' { Send-Json $ctx @{ linhas = @(Get-LogServidor 300) } }
       default { Send-Texto $ctx 404 'Não encontrado.' }
