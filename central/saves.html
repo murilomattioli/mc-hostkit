@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mundos · MCHostKit</title>
+<link rel="preload" href="/Monocraft.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/central.css">
+<style>
+/* Três passos lado a lado: o que mover → para onde → conferir e mover */
+main { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr); gap:var(--esp); padding:var(--esp); align-items:stretch; }
+.card.largo { grid-column:1/-1; }
+@media (max-width:1199px) { main { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); } #cLocais { grid-column:1/-1; } }
+@media (max-width:760px) { main { grid-template-columns:minmax(0, 1fr); } }
+@media (max-width:600px) { .passos { grid-template-columns:1fr 1fr !important; } }
+h2 .num { width:22px; height:22px; display:grid; place-items:center; background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; font-size:12px; flex:none; }
+h2 .fim { margin-left:auto; display:flex; gap:6px; align-items:center; }
+button.info { width:22px; height:22px; min-height:0; padding:0; background:transparent; box-shadow:none; border-color:transparent; color:var(--apagado); }
+.guia { font-size:12px; color:var(--sutil); }
+.resumoSel { display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--apagado); border-top:2px solid var(--linha); padding-top:8px; }
+.resumoSel b { color:#fff; font-weight:normal; }
+input[type=text] { height:36px; }
+button { min-height:36px; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+button.grande { min-height:44px; }
+.tag { font-size:12px; padding:2px 6px; background:#3a3a40; white-space:nowrap; }
+.tag.verde { background:var(--verdeEsc); }
+.tag.roxo { background:#7a3cbf; }
+
+/* Locais */
+.locais { display:flex; flex-direction:column; gap:4px; }
+.local { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:4px 12px; align-items:center; padding:10px 12px; background:#18181b; border:2px solid #000; cursor:pointer; }
+.local input { width:18px; height:18px; margin:0; accent-color:#388030; grid-row:1 / span 2; }
+.local .nome { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; min-width:0; }
+.local .nome .det { white-space:nowrap; }
+.local .cam { grid-column:2 / span 2; color:var(--apagado); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.local .tam { text-align:right; white-space:nowrap; color:#fff; font-size:15px; }
+.local:hover { outline:2px solid #fff; outline-offset:-2px; }
+.local.off { opacity:.65; }
+
+/* Discos */
+.discos { display:flex; flex-direction:column; gap:6px; }
+.disco { background:#18181b; border:2px solid #000; padding:10px 12px; cursor:pointer; display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:6px 12px; align-items:center; text-align:left; box-shadow:none; text-shadow:none; height:auto; }
+.disco .barra { grid-column:1 / -1; height:12px; }
+.disco .livre { color:#fff; font-size:14px; white-space:nowrap; }
+.disco .livre small { color:var(--sutil); font-size:12px; }
+/* Coluna estreita: "livres de X" desce para a linha de baixo e o nome do disco não é cortado. */
+.discos { container-type:inline-size; }
+@container (max-width:440px) { .disco .livre { text-align:right; line-height:1.3; } .disco .livre small { display:block; } }
+.disco:hover, .disco:focus-visible { outline:2px solid #fff; outline-offset:-2px; color:#fff; }
+.disco.on { outline:2px solid var(--verde); outline-offset:-2px; }
+.disco .l { font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.disco .det { font-size:12px; }
+.barra { height:10px; background:#000; border:2px solid #000; box-shadow:inset 0 0 0 1px #3a3a40; position:relative; }
+.barra i { position:absolute; left:0; top:0; bottom:0; background:#7a7a80; }
+.disco .barra i.cheio { background:#b04a4a; }
+
+.prev { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--apagado); }
+.prev div { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.prev b { color:#fff; font-weight:normal; }
+
+/* Checklist */
+.checks { display:flex; flex-direction:column; gap:6px; }
+.chk { display:flex; gap:10px; align-items:flex-start; line-height:1.45; }
+.chk .ic { width:16px; height:16px; flex:none; margin-top:1px; border:2px solid #000; background:var(--verdeEsc); position:relative; }
+.chk.ok .ic::after { content:''; position:absolute; left:3px; top:0; width:4px; height:7px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.chk.erro .ic { background:#8b2a2a; }
+.chk.erro .ic::after { content:'!'; position:absolute; inset:0; text-align:center; font-size:12px; line-height:12px; }
+.chk.aviso .ic { background:#a08a20; }
+.chk.aviso .ic::after { content:'!'; position:absolute; inset:0; text-align:center; font-size:12px; line-height:12px; color:#000; }
+.chk.erro span { color:#ffb0b0; }
+.chk.aviso span { color:var(--amarelo); }
+
+/* Andamento */
+.passos { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; }
+.passo { padding:6px 8px; background:#18181b; border:2px solid #000; color:var(--sutil); font-size:12px; display:flex; gap:6px; align-items:center; }
+.passo .n { width:18px; height:18px; flex:none; background:#2c2c2c; color:#d0d0d8; display:grid; place-items:center; font-size:12px; }
+.passo.feito { color:#ddd; } .passo.feito .n { background:var(--verdeEsc); color:#fff; }
+.passo.agora { color:var(--amarelo); outline:2px solid var(--amarelo); outline-offset:-2px; } .passo.agora .n { background:#a08a20; color:#000; }
+.passo.falhou { color:#ffb0b0; outline:2px solid var(--vermelho); outline-offset:-2px; } .passo.falhou .n { background:#8b2a2a; color:#fff; }
+.progresso { height:22px; background:#000; border:2px solid #000; box-shadow:inset 0 0 0 2px #3a3a40; position:relative; overflow:hidden; }
+.progresso i { position:absolute; left:2px; top:2px; bottom:2px; background:#4a9a40; box-shadow:inset 2px 2px #6cc060, inset -2px -2px #255a1f; transition:width .4s; }
+.progresso.indet i { width:30% !important; animation:vai 1.2s linear infinite; }
+@keyframes vai { from { left:-30%; } to { left:100%; } }
+.progresso span { position:absolute; inset:0; display:grid; place-items:center; text-shadow:2px 2px #000; font-size:12px; }
+.andamento-topo { display:flex; justify-content:space-between; gap:12px; align-items:baseline; flex-wrap:wrap; }
+.andamento-topo b { font-weight:normal; font-size:16px; color:var(--amarelo); }
+#arquivo { font-size:12px; color:var(--sutil); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-height:1em; }
+
+.banner { border:2px solid #000; padding:12px 14px; display:flex; flex-direction:column; gap:8px; line-height:1.5; }
+.banner.ok { background:#1f3a1c; box-shadow:inset 0 0 0 2px #388030; }
+.banner.erro { background:#3a1c1c; box-shadow:inset 0 0 0 2px #8b2a2a; }
+.banner.cancel { background:#2e2a18; box-shadow:inset 0 0 0 2px #a08a20; }
+.banner b { font-weight:normal; font-size:15px; }
+.banner button { align-self:flex-start; }
+.banner ul { margin:0; padding-left:18px; color:#ddd; }
+
+.item { display:flex; align-items:center; gap:8px; padding:8px 10px; background:#18181b; border:2px solid #000; flex-wrap:wrap; }
+.item .nome { flex:1; min-width:180px; }
+.item .cam { display:block; margin-top:3px; color:var(--apagado); font-size:12px; word-break:break-all; }
+/* Duas vistas: Mundos (padrão) e Mudar de disco */
+.subabas { grid-column:1/-1; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.subabas button[aria-pressed="true"] { background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; }
+.subabas .fim { margin-left:auto; display:flex; gap:8px; align-items:center; color:var(--apagado); font-size:12px; }
+.subabas .fim b { color:#fff; font-weight:normal; font-size:14px; }
+body:not(.v-mover) .so-mover, body.v-mover .so-mundos { display:none !important; }
+
+/* Mundos */
+#cMundos { grid-column:1/-1; }
+.barraMundos { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.barraMundos .busca { flex:1 1 220px; position:relative; display:flex; }
+.barraMundos .busca input { flex:1; padding-left:34px; }
+.barraMundos .busca i.ic { position:absolute; left:10px; top:50%; transform:translateY(-50%); pointer-events:none; filter:none; color:var(--sutil); }
+.barraMundos select { height:36px; }
+.filtros { display:flex; gap:4px; flex-wrap:wrap; }
+.filtros button { min-height:32px; height:32px; padding:0 10px; font-size:12px; }
+.filtros button[aria-pressed="true"] { background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; }
+.filtros button small { color:#d0d0d8; font-size:11px; }
+#mundos { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap:var(--esp); }
+.mundo { background:#18181b; border:2px solid #000; display:flex; flex-direction:column; min-width:0; }
+.mundo:hover { outline:2px solid #fff; outline-offset:-2px; }
+.mundo.atual { outline:2px solid var(--verde); outline-offset:-2px; }
+.mundo .topo { display:grid; grid-template-columns:64px minmax(0, 1fr); gap:12px; padding:12px; align-items:start; }
+.mundo .icone { width:64px; height:64px; border:2px solid #000; background:#0d0d0f; display:grid; place-items:center; overflow:hidden; image-rendering:pixelated; }
+.mundo .icone img { width:100%; height:100%; display:block; image-rendering:pixelated; }
+.mundo .icone i.ic { transform:scale(2); }
+.mundo .info { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.mundo .nomeM { color:#fff; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mundo .pastaM { font-size:11px; color:var(--sutil); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mundo .meta { display:flex; gap:4px; flex-wrap:wrap; }
+.mundo .meta span { font-size:11px; height:20px; display:inline-flex; align-items:center; padding:0 6px; background:#2c2c31; color:#ddd; white-space:nowrap; }
+.mundo .meta .criativo { background:#2a3d5c; }
+.mundo .meta .hardcore { background:#5c2323; }
+.mundo .meta .srv { background:var(--verdeEsc); color:#fff; }
+.mundo .meta .perf { background:transparent; box-shadow:inset 0 0 0 1px #3a3a40; color:var(--apagado); }
+.mundo .quando { font-size:12px; color:var(--apagado); }
+.mundo .quando b { color:#fff; font-weight:normal; }
+.mundo { container-type:inline-size; }
+.mundo .acoes { display:flex; gap:6px; padding:8px 12px; border-top:2px solid #000; background:#1c1c20; margin-top:auto; align-items:center; }
+.mundo .acoes button { min-height:32px; height:32px; font-size:12px; padding:0 10px; white-space:nowrap; }
+@container (max-width:330px) { .mundo .acoes .dir .rot, .mundo .acoes .estado .rot { display:none; } .mundo .acoes .dir { width:32px; padding:0; } }
+.mundo .acoes button.so-ic { width:32px; padding:0; }
+.mundo .acoes .dir { margin-left:auto; }
+.mundo .acoes .estado { margin-left:auto; min-width:0; font-size:12px; color:var(--verde); display:flex; gap:6px; align-items:center; height:32px; padding:0 2px; white-space:nowrap; cursor:default; }
+.mundo .acoes .estado.guardado { color:var(--apagado); }
+.mundosVazio { padding:30px; text-align:center; color:var(--apagado); border:2px dashed #3a3a40; }
+.tarefaMundo { font-size:12px; color:var(--amarelo); }
+#toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#000; border:2px solid var(--verde); padding:8px 14px; display:none; z-index:7; max-width:90vw; }
+#toast.erro { border-color:var(--vermelho); }
+</style>
+</head>
+<body>
+<header class="topo"><nav class="central-nav" data-aba="saves"></nav></header>
+<script src="/ui.js"></script>
+<main>
+  <div class="subabas" role="tablist">
+    <button id="vMundos" aria-pressed="true"><i data-ic="bloco"></i>Mundos</button>
+    <button id="vMover" aria-pressed="false" data-dica="Levar as pastas de mundos para outro disco, com espaço livre"><i data-ic="disco"></i>Mudar de disco</button>
+    <span class="fim so-mundos" id="totMundos"></span>
+  </div>
+  <section class="card largo oculto" id="cAviso"><div class="banner cancel"><b id="txtAviso"></b></div></section>
+
+  <!-- Mundos -->
+  <section class="card so-mundos" id="cMundos">
+    <div class="barraMundos">
+      <label class="busca"><i data-ic="lupa"></i><input type="text" id="buscaMundo" placeholder="Buscar mundo..." aria-label="Buscar mundo" spellcheck="false"></label>
+      <select id="ordemMundo" aria-label="Ordem">
+        <option value="jogado">Jogado por último</option>
+        <option value="nome">Nome</option>
+        <option value="tam">Maior primeiro</option>
+      </select>
+      <button id="btPastaBk" data-dica="Abrir a pasta onde ficam os backups dos mundos"><i data-ic="pasta"></i>Backups</button>
+    </div>
+    <div class="filtros" id="filtrosMundo"></div>
+    <div class="tarefaMundo oculto" id="tarefaMundo"></div>
+    <div id="mundos"><div class="vazio">Lendo os mundos...</div></div>
+  </section>
+
+  <!-- Andamento (aparece durante e depois da mudança) -->
+  <section class="card largo oculto so-mover" id="cAndamento">
+    <div class="andamento-topo"><b id="txtTitulo">Movendo os saves</b><span class="det" id="txtItem"></span></div>
+    <div class="passos" id="passos"></div>
+    <div class="progresso" id="barra"><i id="barraI" style="width:0"></i><span id="barraT"></span></div>
+    <div class="linha" style="justify-content:space-between"><span class="det" id="txtVelocidade"></span><button class="vermelho" id="btCancelar">Cancelar</button></div>
+    <div id="arquivo"></div>
+    <div id="resultado"></div>
+  </section>
+
+  <!-- O que mover -->
+  <section class="card so-mover" id="cLocais">
+    <h2><span class="num">1</span>O que mover
+      <span class="fim"><button class="info" data-dica="Tudo é copiado, conferido arquivo por arquivo e só depois trocado.&#10;O jogo, o launcher e o servidor continuam iguais: no lugar antigo fica um atalho que aponta para o novo."><i data-ic="info"></i></button></span></h2>
+    <p class="guia">Marque as pastas de mundos que vão para outro disco.</p>
+    <div class="locais" id="locais"><div class="vazio">Lendo as pastas...</div></div>
+    <div class="resumoSel"><span id="nSel"></span><b id="tamSel"></b></div>
+  </section>
+
+  <!-- Para onde -->
+  <section class="card so-mover" id="cDestino">
+    <h2><span class="num">2</span>Para onde</h2>
+    <p class="guia">Escolha um disco com espaço livre ou uma pasta.</p>
+    <div class="discos" id="discos"></div>
+    <div class="linha"><input type="text" id="destino" placeholder="ex.: F:\MC-SplitKit" style="flex:1 1 240px" spellcheck="false"><button id="btEscolher">Escolher pasta...</button></div>
+    <div class="prev" id="prev"></div>
+  </section>
+
+  <!-- Conferência -->
+  <section class="card so-mover" id="cConferir">
+    <h2><span class="num">3</span>Conferir e mover</h2>
+    <div class="checks" id="checks"><div class="vazio">Escolha o destino.</div></div>
+    <button class="verde grande" id="btMover" disabled>Mover</button>
+    <p class="guia">Se algo der errado antes do fim, nada muda. A pasta antiga fica guardada até você apagar.</p>
+  </section>
+
+  <!-- Cópias antigas -->
+  <section class="card largo oculto so-mover" id="cAntigas">
+    <h2><i data-ic="lixeira"></i>Cópias antigas guardadas</h2>
+    <p>Abra o jogo e confira seus mundos. Se estiver tudo certo, apague a cópia antiga para liberar o espaço.</p>
+    <div class="locais" id="antigas"></div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+const $ = id => document.getElementById(id);
+const PASSOS = ['Conferir', 'Copiar', 'Conferir cópia', 'Trocar', 'Testar'];
+let S = null, P = null, marcados = null, planoTimer = null, ultimoPlano = '', amostras = [], vistoFim = null;
+
+function toast(t, erro) {
+  const e = $('toast'); e.textContent = t; e.className = erro ? 'erro' : ''; e.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', erro ? 7000 : 3500);
+}
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function bytes(b) {
+  b = +b || 0;
+  if (b >= 1073741824) return (b / 1073741824).toLocaleString('pt-BR', { maximumFractionDigits:1 }) + ' GB';
+  if (b >= 1048576) return Math.round(b / 1048576).toLocaleString('pt-BR') + ' MB';
+  if (b >= 1024) return Math.round(b / 1024) + ' KB';
+  return b + ' bytes';
+}
+function tempo(s) { s = Math.max(0, Math.round(s)); if (s < 60) return s + ' s'; const m = Math.floor(s / 60); return m < 60 ? `${m} min ${s % 60} s` : `${Math.floor(m / 60)} h ${m % 60} min`; }
+async function post(acao, dados, silencioso) {
+  try {
+    const r = await fetch('/api/' + acao, { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Central':'1' }, body:JSON.stringify(dados || {}) });
+    const j = await r.json();
+    if (!silencioso) { if (j.ok) { if (j.msg) toast(j.msg); } else toast(j.erro || 'Algo deu errado.', true); }
+    return j;
+  } catch (e) { if (!silencioso) toast('A Central não respondeu. Ela pode ter sido fechada.', true); }
+}
+
+function idsMarcados() { return S ? S.locais.filter(l => marcados.has(l.id)).map(l => l.id) : []; }
+
+function renderLocais() {
+  const box = $('locais'); box.replaceChildren();
+  if (!S.locais.length) { box.append(el('div', 'vazio', 'Nenhuma pasta de saves encontrada.')); return; }
+  if (!marcados) marcados = new Set(S.locais.filter(l => !l.movido).map(l => l.id));
+  for (const l of S.locais) {
+    const row = el('label', 'local' + (marcados.has(l.id) ? '' : ' off'));
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = marcados.has(l.id);
+    cb.onchange = () => { cb.checked ? marcados.add(l.id) : marcados.delete(l.id); row.classList.toggle('off', !cb.checked); resumoSel(); planejarLogo(); renderPrevia(); };
+    const nome = el('div', 'nome'); nome.append(el('span', '', l.rotulo), el('span', 'tag', l.disco));
+    if (l.movido) nome.append(el('span', 'tag verde', 'já movido'));
+    if (l.tipo === 'perfil') nome.append(el('span', 'det', l.mundos === 1 ? '1 mundo' : `${l.mundos} mundos`));
+    const tam = el('span', 'tam', l.existe ? bytes(l.bytes) : 'vazio');
+    const cam = el('div', 'cam', l.movido ? `${l.link}  →  ${l.real}` : (l.real || l.link + ' (ainda não existe)'));
+    cam.title = cam.textContent;
+    row.append(cb, nome, tam, cam); box.append(row);
+  }
+  resumoSel();
+}
+
+function resumoSel() {
+  const sel = S.locais.filter(l => marcados.has(l.id));
+  $('nSel').textContent = sel.length ? `${sel.length} de ${S.locais.length} marcados` : 'Nada marcado';
+  $('tamSel').textContent = sel.length ? bytes(sel.reduce((t, l) => t + (+l.bytes || 0), 0)) : '';
+}
+function renderDiscos() {
+  const box = $('discos'); box.replaceChildren();
+  const atual = $('destino').value.trim().slice(0, 2).toUpperCase();
+  for (const d of S.discos) {
+    const usado = 1 - d.livre / d.total;
+    const b = el('button', 'disco' + (atual === d.letra.toUpperCase() ? ' on' : ''));
+    b.append(el('span', 'l', `${d.letra} ${d.nome || ''}`.trim() + (d.removivel ? ' · removível' : '')));
+    const livre = el('span', 'livre', bytes(d.livre) + ' '); livre.append(el('small', '', 'livres de ' + bytes(d.total))); b.append(livre);
+    const barra = el('div', 'barra'); const i = el('i', usado > .9 ? 'cheio' : ''); i.style.width = (usado * 100).toFixed(1) + '%'; barra.append(i);
+    b.append(barra);
+    b.onclick = () => { $('destino').value = d.letra + '\\MC-SplitKit'; renderDiscos(); renderPrevia(); planejarLogo(); };
+    box.append(b);
+  }
+}
+
+function renderPrevia() {
+  const box = $('prev'); box.replaceChildren();
+  if (P && P.itens && P.itens.length && P.destino) {
+    for (const it of P.itens) { const d = el('div'); d.append(el('b', '', it.rotulo), document.createTextNode('  →  ' + it.para)); d.title = d.textContent; box.append(d); }
+  }
+}
+
+function renderChecks() {
+  const box = $('checks'); box.replaceChildren();
+  if (!P) { box.append(el('div', 'vazio', 'Escolha o destino.')); $('btMover').disabled = true; $('btMover').textContent = 'Mover'; return; }
+  for (const c of P.checks) {
+    const d = el('div', 'chk ' + (!c.ok ? 'erro' : c.aviso ? 'aviso' : 'ok')); d.append(el('span', 'ic'), el('span', '', c.texto)); box.append(d);
+  }
+  const n = P.itens ? P.itens.length : 0;
+  const ocupado = S && S.tarefa.rodando;
+  $('btMover').disabled = !P.ok || ocupado;
+  const volta = P.destino === '*original*';
+  $('btMover').textContent = n ? `${volta ? 'Trazer de volta' : 'Mover'} ${n} ${n === 1 ? 'local' : 'locais'} (${bytes(P.bytes)})` : 'Mover';
+}
+
+function renderAndamento() {
+  const t = S.tarefa, mover = t.tipo === 'mover';
+  const mostrar = mover && (t.rodando || (t.resultado && vistoFim !== t.fim));
+  $('cAndamento').classList.toggle('oculto', !mostrar);
+  for (const id of ['cDestino', 'cConferir']) $(id).classList.toggle('oculto', mover && t.rodando);
+  $('cLocais').classList.toggle('oculto', mover && t.rodando);
+  if (!mostrar) return;
+
+  const r = t.resultado, falhou = !t.rodando && r && !r.ok;
+  $('txtTitulo').textContent = t.rodando ? (t.cancelar ? 'Cancelando...' : (t.etapaNome || 'Começando') + '...')
+    : r && r.ok ? 'Tudo movido' : r && r.cancelado ? 'Cancelado' : 'Parou com erro';
+  $('txtItem').textContent = t.itens ? `${t.rotuloItem || ''} · ${t.itemAtual} de ${t.itens}` : '';
+
+  const passos = $('passos'); passos.replaceChildren();
+  PASSOS.forEach((nome, i) => {
+    const n = i + 1, e = +t.etapa || 0;
+    let cls = 'passo';
+    if (!t.rodando && r && r.ok) cls += ' feito';
+    else if (n < e) cls += ' feito';
+    else if (n === e) cls += falhou && !r.cancelado ? ' falhou' : ' agora';
+    const d = el('div', cls); d.append(el('span', 'n', n < e || (r && r.ok) ? '✓' : String(n)), el('span', '', nome)); passos.append(d);
+  });
+
+  const barra = $('barra'), total = +t.bytesTotal || 0, feito = +t.bytesFeitos || 0;
+  const comBytes = t.rodando && total > 0 && (t.etapa === 2 || t.etapa === 3);
+  barra.classList.toggle('indet', t.rodando && !comBytes);
+  barra.classList.toggle('oculto', !t.rodando);
+  if (comBytes) {
+    const pct = Math.min(100, feito / total * 100);
+    $('barraI').style.width = `calc(${pct.toFixed(1)}% - 4px)`;
+    $('barraT').textContent = `${pct.toFixed(0)}%  ·  ${bytes(feito)} de ${bytes(total)}`;
+    const agora = Date.now();
+    amostras.push([agora, feito, t.etapa]); amostras = amostras.filter(a => agora - a[0] < 8000 && a[2] === t.etapa);
+    if (amostras.length > 1) {
+      const [t0, b0] = amostras[0], v = (feito - b0) / ((agora - t0) / 1000);
+      $('txtVelocidade').textContent = v > 0 ? `${bytes(v)}/s · falta uns ${tempo((total - feito) / v)}` : 'Calculando a velocidade...';
+    }
+  } else {
+    $('barraT').textContent = ''; $('txtVelocidade').textContent = t.rodando ? 'Isso é rápido.' : '';
+  }
+  $('arquivo').textContent = t.rodando && t.arquivo ? t.arquivo : '';
+  $('btCancelar').classList.toggle('oculto', !t.rodando);
+  $('btCancelar').disabled = t.cancelar || (+t.etapa >= 4);
+  $('btCancelar').title = +t.etapa >= 4 ? 'A troca leva só um instante e não pode parar no meio.' : '';
+
+  const res = $('resultado'); res.replaceChildren();
+  if (!t.rodando && r) {
+    const b = el('div', 'banner ' + (r.ok ? 'ok' : r.cancelado ? 'cancel' : 'erro'));
+    if (r.ok) {
+      b.append(el('b', '', 'Pronto. Seus mundos estão no lugar escolhido e foram conferidos arquivo por arquivo.'));
+    } else if (r.cancelado) {
+      b.append(el('b', '', `Cancelado em ${r.falhou}. A cópia nova foi apagada e esse local continua onde estava.`));
+    } else {
+      b.append(el('b', '', `Não deu para mover ${r.falhou}. Nada foi perdido: ele continua onde estava.`), el('span', '', 'Motivo: ' + (r.erro || t.erro)));
+    }
+    if (r.feitos && r.feitos.length) {
+      const ul = el('ul'); for (const f of r.feitos) ul.append(el('li', '', `${f.rotulo}: agora em ${f.agora} (${bytes(f.bytes)}, ${f.arquivos} arquivos)`));
+      if (!r.ok) b.append(el('span', '', 'Estes já foram movidos com sucesso:'));
+      b.append(ul);
+    }
+    if (r.ok) b.append(el('span', '', 'A pasta antiga ficou guardada. Abra o jogo, confira e depois apague a cópia antiga aqui embaixo para liberar espaço.'));
+    const ok = el('button', 'mini', 'Entendi'); ok.onclick = () => { vistoFim = t.fim; render(); };
+    b.append(ok); res.append(b);
+  }
+}
+
+function renderAntigas() {
+  const box = $('antigas'); box.replaceChildren();
+  $('cAntigas').classList.toggle('oculto', !S.copiasAntigas.length);
+  const ocupado = S.tarefa.rodando;
+  for (const c of S.copiasAntigas) {
+    const it = el('div', 'item');
+    const nome = el('div', 'nome'); nome.append(el('span', '', `${c.rotulo} · ${bytes(c.bytes)}`), el('span', 'cam', 'Antiga: ' + c.antigo), el('span', 'cam', 'Agora: ' + c.agora));
+    const bA = el('button', 'mini', 'Abrir'); bA.onclick = () => post('saves-abrir', { caminho:c.antigo });
+    const bX = el('button', 'mini vermelho', 'Apagar cópia antiga'); bX.disabled = ocupado;
+    bX.onclick = () => { if (confirm(`Apagar de vez a cópia antiga de ${c.rotulo} (${bytes(c.bytes)})?\n\n${c.antigo}\n\nSeus mundos continuam em ${c.agora}. Confira no jogo antes.`)) post('saves-apagar-antigo', { antigo:c.antigo }); };
+    it.append(nome, bA, bX); box.append(it);
+  }
+  const t = S.tarefa;
+  if (t.tipo === 'apagar') {
+    const d = el('div', 'det', t.rodando ? t.texto : (t.erro ? 'Erro: ' + t.erro : t.texto)); if (!t.rodando && t.erro) d.style.color = 'var(--vermelho)';
+    box.append(d);
+  }
+}
+
+function render() {
+  if (!S) return;
+  $('cAviso').classList.toggle('oculto', !S.aviso); $('txtAviso').textContent = S.aviso || '';
+  if (S.locais.length || !S.tarefa.rodando) renderLocais();
+  renderDiscos(); renderChecks(); renderPrevia(); renderAndamento(); renderAntigas();
+  const movidos = S.locais.filter(l => l.movido);
+  $('btVoltar') && $('btVoltar').remove();
+  if (movidos.length && !S.tarefa.rodando) {
+    const b = el('button', 'mini', 'Trazer de volta para o lugar original'); b.id = 'btVoltar'; b.style.alignSelf = 'flex-start';
+    b.title = 'Usa os locais marcados que já foram movidos';
+    b.onclick = () => { $('destino').value = ''; marcados = new Set(movidos.map(l => l.id)); planejar('*original*'); renderLocais(); };
+    $('cDestino').append(b);
+  }
+}
+
+// ---------- Mundos ----------
+const MODOS = ['Sobrevivência', 'Criativo', 'Aventura', 'Espectador'];
+let M = null, filtroPerfil = localStorage.getItem('mundosPerfil') || '';
+
+function vista(v) {
+  document.body.classList.toggle('v-mover', v === 'mover');
+  $('vMundos').setAttribute('aria-pressed', String(v !== 'mover'));
+  $('vMover').setAttribute('aria-pressed', String(v === 'mover'));
+  if (location.hash !== (v === 'mover' ? '#mover' : '')) history.replaceState(null, '', v === 'mover' ? '#mover' : location.pathname);
+}
+function quando(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), s = (Date.now() - d) / 1000;
+  if (s < 3600) return 'há ' + Math.max(1, Math.round(s / 60)) + ' min';
+  if (s < 86400) return 'há ' + Math.round(s / 3600) + ' h';
+  if (s < 172800) return 'ontem';
+  if (s < 30 * 86400) return 'há ' + Math.round(s / 86400) + ' dias';
+  return d.toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric' });
+}
+async function carregarMundos() {
+  try {
+    const r = await fetch('/api/mundos'); if (r.status === 401) { location.reload(); return; }
+    M = await r.json();
+  } catch { M = { mundos:[] }; }
+  renderMundos();
+}
+function renderTarefaMundo() {
+  const t = S && S.tarefa, box = $('tarefaMundo');
+  const on = t && t.rodando && t.tipo !== 'mover';
+  box.classList.toggle('oculto', !on); box.textContent = on ? (t.texto || t.nome + '...') : '';
+  document.querySelectorAll('.mundo .acoes button.tarefa').forEach(b => b.disabled = !!(t && t.rodando));
+}
+function renderMundos() {
+  if (!M) return;
+  const lista = M.mundos || [];
+  const perfis = [...new Set(lista.map(m => m.perfil))];
+  if (filtroPerfil && !perfis.includes(filtroPerfil)) filtroPerfil = '';
+  const tot = lista.reduce((t, m) => t + (+m.bytes || 0), 0);
+  const tm = $('totMundos'); tm.replaceChildren();
+  if (lista.length) tm.append(el('b', '', lista.length === 1 ? '1 mundo' : lista.length + ' mundos'), document.createTextNode('ocupando ' + bytes(tot)));
+
+  const fb = $('filtrosMundo'); fb.replaceChildren();
+  if (perfis.length > 1) {
+    for (const p of ['', ...perfis]) {
+      const n = p ? lista.filter(m => m.perfil === p).length : lista.length;
+      const b = el('button', '', p || 'Todos'); b.append(' ', el('small', '', String(n)));
+      b.setAttribute('aria-pressed', String(filtroPerfil === p));
+      if (p === 'Servidor') b.dataset.dica = 'Mundos que estão na pasta do servidor';
+      b.onclick = () => { filtroPerfil = p; localStorage.setItem('mundosPerfil', p); renderMundos(); };
+      fb.append(b);
+    }
+  }
+
+  const q = $('buscaMundo').value.trim().toLowerCase(), ordem = $('ordemMundo').value;
+  let vis = lista.filter(m => (!filtroPerfil || m.perfil === filtroPerfil) && (!q || (m.nome + ' ' + m.pasta).toLowerCase().includes(q)));
+  vis.sort(ordem === 'nome' ? (a, b) => a.nome.localeCompare(b.nome) : ordem === 'tam' ? (a, b) => b.bytes - a.bytes : (a, b) => String(b.jogado).localeCompare(String(a.jogado)));
+
+  const box = $('mundos'); box.replaceChildren();
+  if (M.moverRodando) { box.append(el('div', 'mundosVazio', 'Os mundos estão mudando de disco. A lista volta quando terminar.')); return; }
+  if (!vis.length) { box.append(el('div', 'mundosVazio', lista.length ? 'Nenhum mundo com esse nome.' : 'Nenhum mundo ainda. Crie um no jogo e ele aparece aqui.')); return; }
+  const ocupado = S && S.tarefa.rodando;
+  for (const m of vis) {
+    const c = el('article', 'mundo' + (m.atual ? ' atual' : ''));
+    const topo = el('div', 'topo'), ic = el('div', 'icone');
+    if (m.icone) { const img = el('img'); img.alt = ''; img.loading = 'lazy'; img.src = '/mundo-icone?id=' + encodeURIComponent(m.id); img.onerror = () => { ic.innerHTML = '<i data-ic="bloco"></i>'; window.UI && UI.pintar(ic); }; ic.append(img); }
+    else { ic.innerHTML = '<i data-ic="bloco"></i>'; }
+    const info = el('div', 'info');
+    const nome = el('div', 'nomeM', m.nome); nome.title = m.nome;
+    info.append(nome);
+    if (m.pasta !== m.nome) { const p = el('div', 'pastaM', 'pasta: ' + m.pasta); info.append(p); }
+    const meta = el('div', 'meta');
+    if (m.hardcore) meta.append(el('span', 'hardcore', 'Hardcore'));
+    else if (m.modo >= 0) meta.append(el('span', m.modo === 1 ? 'criativo' : '', MODOS[m.modo] || 'Modo ' + m.modo));
+    if (m.versao) meta.append(el('span', '', m.versao));
+    meta.append(el('span', '', bytes(m.bytes)));
+    meta.append(el('span', 'perf', m.perfil));
+    info.append(meta);
+    const qd = el('div', 'quando'); qd.append('Jogado ', el('b', '', quando(m.jogado))); if (m.jogado) qd.title = new Date(m.jogado).toLocaleString('pt-BR');
+    info.append(qd);
+    topo.append(ic, info);
+
+    const ac = el('div', 'acoes');
+    const bP = el('button', 'so-ic'); bP.innerHTML = '<i data-ic="pasta"></i>'; bP.dataset.dica = 'Abrir a pasta deste mundo'; bP.setAttribute('aria-label', 'Abrir pasta');
+    bP.onclick = () => post('mundo-abrir', { id:m.id });
+    const bB = el('button', 'tarefa'); bB.innerHTML = '<i data-ic="disco"></i>Backup'; bB.disabled = ocupado;
+    bB.dataset.dica = 'Guarda uma cópia .zip deste mundo.\nPode jogar enquanto isso. Ficam os 5 mais recentes.';
+    bB.onclick = async () => { const j = await post('mundo-backup', { id:m.id }); if (j && j.ok) atualizar(); };
+    ac.append(bP, bB);
+    if (!m.servidor) {
+      const bS = el('button', 'tarefa dir'); bS.innerHTML = '<i data-ic="servidor"></i><span class="rot">Usar no servidor</span>'; bS.setAttribute('aria-label', 'Usar no servidor'); bS.disabled = ocupado;
+      bS.dataset.dica = 'Copia este mundo para o servidor (o original fica intacto).\nO servidor precisa estar desligado.';
+      bS.onclick = async () => {
+        if (!confirm(`Usar "${m.nome}" no servidor?\n\nO mundo é copiado; o original fica intacto. Se o servidor já tiver um mundo com esse nome, ele ganha um backup antes.`)) return;
+        const r = await fetch('/api/importar', { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Central':'1' }, body:JSON.stringify({ id:m.id }) }).then(r => r.json()).catch(() => null);
+        if (!r) toast('A Central não respondeu.', true); else if (r.ok) { toast(r.msg); atualizar(); } else toast(r.erro, true);
+      };
+      ac.append(bS);
+    } else if (m.atual) {
+      const est = el('span', 'estado'); est.innerHTML = '<i data-ic="certo"></i>Aplicado<span class="rot"> no servidor</span>';
+      est.dataset.dica = 'O servidor abre este mundo ao ligar.\nPara trocar, use "Usar no servidor" em outro mundo.';
+      ac.append(est);
+    } else {
+      const est = el('span', 'estado guardado'); est.innerHTML = 'Guardado<span class="rot"> no servidor</span>';
+      est.dataset.dica = 'Este mundo está na pasta do servidor, mas não é o que ele abre agora.';
+      ac.append(est);
+    }
+    c.append(topo, ac); box.append(c);
+  }
+  if (window.UI) UI.pintar(box);
+}
+$('vMundos').onclick = () => vista('mundos');
+$('vMover').onclick = () => vista('mover');
+$('buscaMundo').oninput = renderMundos;
+$('ordemMundo').onchange = () => { localStorage.setItem('mundosOrdem', $('ordemMundo').value); renderMundos(); };
+$('ordemMundo').value = localStorage.getItem('mundosOrdem') || 'jogado';
+$('btPastaBk').onclick = () => post('mundo-pasta-backups');
+vista(location.hash === '#mover' ? 'mover' : 'mundos');
+carregarMundos();
+
+async function atualizar() {
+  try {
+    const r = await fetch('/api/saves'); if (r.status === 401) { location.reload(); return; }
+    const antes = S && S.tarefa.rodando;
+    S = await r.json();
+    if (antes && !S.tarefa.rodando) {
+      amostras = []; P = null; ultimoPlano = ''; marcados = null;
+      if (S.tarefa.resultado && S.tarefa.resultado.ok) $('destino').value = '';
+      planejarLogo();
+      if (S.tarefa.tipo === 'backup-mundo') toast(S.tarefa.erro ? 'Backup falhou: ' + S.tarefa.erro : S.tarefa.texto, !!S.tarefa.erro);
+      carregarMundos();
+    }
+    if (S.tarefa.tipo === 'mover' && S.tarefa.rodando) vista('mover');
+    render(); renderTarefaMundo();
+  } catch (e) { }
+  clearTimeout(atualizar.t); atualizar.t = setTimeout(atualizar, S && S.tarefa.rodando ? 700 : 4000);
+}
+
+function planejarLogo() { clearTimeout(planoTimer); planoTimer = setTimeout(() => planejar(), 350); }
+async function planejar(destinoForcado) {
+  if (!S) return;
+  const destino = destinoForcado || $('destino').value.trim();
+  if (!destino) { P = null; renderChecks(); renderPrevia(); return; }
+  const chave = destino + '|' + idsMarcados().join(',');
+  ultimoPlano = chave;
+  const j = await post('saves-planejar', { destino, ids:idsMarcados() }, true);
+  if (ultimoPlano !== chave) return;   // chegou resposta velha
+  P = j && j.ok ? j.dados : { ok:false, checks:[{ ok:false, texto:(j && j.erro) || 'Não consegui conferir.' }], itens:[] };
+  renderChecks(); renderPrevia();
+}
+
+$('destino').oninput = () => { renderDiscos(); planejarLogo(); };
+$('btEscolher').onclick = async () => {
+  $('btEscolher').disabled = true;
+  const j = await post('saves-escolher-pasta', { atual:$('destino').value.trim() }, true);
+  $('btEscolher').disabled = false;
+  if (j && j.ok && j.dados.caminho) { $('destino').value = j.dados.caminho; renderDiscos(); planejar(); }
+};
+$('btMover').onclick = async () => {
+  if (!P || !P.ok) return;
+  const volta = P.destino === '*original*';
+  const txt = P.itens.map(i => `• ${i.rotulo} (${bytes(i.bytes)})\n   ${i.de || i.link}\n   → ${i.para}`).join('\n');
+  if (!confirm(`${volta ? 'Trazer de volta' : 'Mover'} estes saves?\n\n${txt}\n\nNão abra o Minecraft até terminar.`)) return;
+  vistoFim = null; amostras = [];
+  const j = await post('saves-mover', { destino:P.destino, ids:P.itens.map(i => i.id) });
+  if (j && j.ok) atualizar();
+};
+$('btCancelar').onclick = () => { if (confirm('Cancelar? A cópia nova é apagada e o local atual continua onde está.')) post('saves-cancelar'); };
+setInterval(() => { if (S && !S.tarefa.rodando && $('destino').value.trim()) planejar(); }, 6000);
+atualizar();
+</script>
+</body>
+</html>
