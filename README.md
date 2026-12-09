@@ -30,7 +30,7 @@ Host a Minecraft Java Edition server for your friends on your own Windows PC. Ev
 - A gallery with thousands of builds to send straight to the game.
 - Works on phones: the Central adapts to narrow screens.
 
-> The Central is in Portuguese. This README shows each label in bold, with the English meaning in parentheses.
+> The app is in Portuguese for now. This README uses the English meaning of each label.
 
 ## Requirements
 
@@ -45,37 +45,37 @@ Host a Minecraft Java Edition server for your friends on your own Windows PC. Ev
 
 ## The Central
 
-### Servidor (Server)
+### Server
 
 Daily use is at the top: server state, players online, uptime, memory and the address for your friends, with buttons to copy the address and a ready-made Discord invite.
 
 | Block | What it does |
 | --- | --- |
-| **Jogadores** (Players) | Only players on this list can join. The green crown marks admins, who can use commands. The envelope creates an invite link. |
+| **Players** | Only players on this list can join. The green crown marks admins, who can use commands. The envelope creates an invite link. |
 | **Console** | Shows the server output and sends commands such as `time set day`. |
-| **Mundo** (World) | Current world, backup and the world folder. **Trocar de mundo** (Switch world) is collapsed. |
-| **Configurações** (Settings) | Server list name, player limit, memory, how many backups to keep and the rules. |
-| **Como os amigos entram** (How friends join) | Turns the public address on. **Domínio próprio** (Own domain) and **Outros endereços** (Other addresses) are collapsed. |
+| **World** | Current world, backup and the world folder. **Switch world** is collapsed. |
+| **Settings** | Server list name, player limit, memory, how many backups to keep and the rules. |
+| **How friends join** | Turns the public address on. **Own domain** and **Other addresses** are collapsed. |
 
 On a phone, the blocks stack in one column:
 
 <img src="docs/img/hostkit-servidor-celular.png" alt="Server tab on a phone" width="300">
 
-### Mundos (Worlds)
+### Worlds
 
-All the worlds on the PC in one place, with search, sorting and a filter by profile. The world the server opens shows **Aplicado no servidor** (Applied on the server). **Usar no servidor** (Use on the server) copies another world to the server and keeps the original where it was.
+All the worlds on the PC in one place, with search, sorting and a filter by profile. The world the server opens shows **Applied on the server**. **Use on the server** copies another world to the server and keeps the original where it was.
 
 ![Worlds tab](docs/img/hostkit-mundos.png)
 
-### Galeria (Gallery)
+### Gallery
 
-Thousands of builds from public sites, with filters by type and size. **Adicionar ao jogo** (Add to the game) saves the build in the mod's **Construções** (Builds) menu, ready to use in the game. You choose the folder and the tags first.
+Thousands of builds from public sites, with filters by type and size. **Add to the game** saves the build in the mod's **Builds** menu, ready to use in the game. You choose the folder and the tags first.
 
 ![Gallery tab](docs/img/hostkit-galeria.png)
 
 ## Invite friends
 
-1. In **Jogadores**, click the envelope to create an invite and copy the link.
+1. In **Players**, click the envelope to create an invite and copy the link.
 2. Send the link to your friend. They open the page and pick a nick and a password.
 3. Done: your friend is on the list and sees the server address and the steps to join.
 
@@ -123,7 +123,7 @@ npm run build    # builds the installer in app\src-tauri\target\release\bundle\n
 ## Troubleshooting
 
 <details>
-<summary>The app shows "A Central não abriu" (The Central did not open)</summary>
+<summary>The app says the Central did not open</summary>
 
 The red text shows the reason. Close the app and open it again. If the error stays, check whether another program uses port `25580`.
 
@@ -132,8 +132,8 @@ The red text shows the reason. Close the app and open it again. If the error sta
 <details>
 <summary>A friend cannot join</summary>
 
-1. Check that the server is **Ligado** (On) and that **Público** (Public) is **no ar** (online).
-2. Check that your friend is on the **Jogadores** list.
+1. Check that the server is **On** and that **Public** is **online**.
+2. Check that your friend is on the **Players** list.
 3. Check that your friend uses the same Minecraft version as the server.
 
 </details>
