@@ -1,0 +1,5 @@
+# Dados locais (tokens, logs, segredos ficam no KitDir, fora do repo)
+*.log
+*.pid
+*.tmp
+.vscode/
