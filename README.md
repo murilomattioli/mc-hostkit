@@ -46,6 +46,10 @@ Host a Minecraft Java Edition server for your friends on your own Windows PC. Ev
 2. Run the installer. It installs for your user only and does not ask for administrator rights.
 3. Open **MCHostKit** from the Start menu. The Central opens in the app window.
 
+### Updates
+
+When a new version is out, a green **Update to vX** button shows up at the top of the Central. Click it to download and install the new version; the app closes and opens again on its own, and the Minecraft server stays on. Versions before 0.1.2 do not have this button: install the new version once by hand with the installer.
+
 ## The Central
 
 ### Server

@@ -44,6 +44,10 @@ Hospede um servidor de Minecraft Java Edition para os amigos no seu próprio PC 
 2. Rode o instalador. Ele instala só para o seu usuário e não pede administrador.
 3. Abra o **MCHostKit** pelo Menu Iniciar. A Central aparece na janela do app.
 
+### Atualizações
+
+Quando sai uma versão nova, aparece um botão verde **Atualizar para vX** no topo da Central. Clique nele para baixar e instalar a versão nova; o app fecha e abre de novo sozinho, e o servidor do Minecraft continua ligado. Versões anteriores à 0.1.2 não têm esse botão: instale a versão nova uma vez pelo instalador.
+
 ## A Central
 
 ### Servidor
