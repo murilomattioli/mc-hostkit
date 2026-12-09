@@ -155,6 +155,8 @@ The app's code is under the [MIT License](LICENSE). You can use, change and shar
 
 Minecraft is a trademark of Mojang Synergies AB. "MC" is used only to describe what the app works with.
 
+Other names in the app and in this file, such as Radmin VPN, playit.gg, Cloudflare and Discord, belong to their owners. They are mentioned only to say what the app works with, and none of these companies made, approved or supports the app. The app does not include or install Radmin VPN: it only shows the Radmin address when you already have it on your PC.
+
 ### The game, the server and the accounts
 
 - The app does not include Minecraft. To create the server, it downloads the [Fabric server launcher](https://fabricmc.net/use/server/), which gets the server files from Mojang on your PC.
