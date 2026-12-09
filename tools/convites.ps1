@@ -87,21 +87,57 @@ function Test-NickJaExiste([string]$nick) {
   return $false
 }
 
+# Textos da página do convite em inglês. A página escolhe o idioma pelo navegador do amigo (pt ou en).
+$Script:ConviteLang = 'pt'
+$Script:ConviteEn = @{
+  'Este convite não vale mais. Peça outro para quem te convidou.' = 'This invite is no longer valid. Ask the person who invited you for a new one.'
+  'O nick precisa ter de 3 a 16 letras, números ou _ (sem espaço nem acento).' = 'The username needs 3 to 16 letters, numbers or _ (no spaces or accents).'
+  'A senha precisa ter de 6 a 64 caracteres.' = 'The password needs 6 to 64 characters.'
+  'A senha tem um caractere que não dá para digitar no jogo.' = 'The password has a character that cannot be typed in the game.'
+  'As duas senhas não são iguais.' = 'The two passwords do not match.'
+  'O servidor está desligado agora. Peça para ligarem e tente de novo (o convite continua valendo).' = 'The server is off right now. Ask them to turn it on and try again (the invite is still valid).'
+  'O nick {0} já existe neste servidor. Escolha outro, ou peça a quem te convidou.' = 'The username {0} already exists on this server. Choose another one, or ask the person who invited you.'
+  'O servidor não respondeu. Tente de novo em um minuto.' = 'The server did not respond. Try again in a minute.'
+  'Convite' = 'Invite'
+  'Você foi convidado' = 'You have been invited'
+  'Para o servidor <b>{0}</b>. Escolha o nome que vai usar no jogo e uma senha.' = 'To the server <b>{0}</b>. Choose the name you will use in the game and a password.'
+  'Nick (o mesmo do seu Minecraft)' = 'Username (the same as your Minecraft one)'
+  'Senha (você digita ela ao entrar)' = 'Password (you type it when you join)'
+  'Repita a senha' = 'Repeat the password'
+  'Entrar na lista' = 'Join the list'
+  'O convite vale uma vez só.' = 'The invite works only once.'
+  'Pronto, {0}!' = 'Done, {0}!'
+  'Você já está na lista do servidor.' = 'You are now on the server list.'
+  'Abra o Minecraft na versão {0}.' = 'Open Minecraft version {0}.'
+  'Multijogador &gt; Adicionar servidor &gt; cole este endereço:' = 'Multiplayer &gt; Add Server &gt; paste this address:'
+  'Ao entrar, digite <b>/login</b> e a sua senha no chat.' = 'When you join, type <b>/login</b> and your password in the chat.'
+  'Pode fechar esta página.' = 'You can close this page.'
+  '<h1>Página não encontrada</h1><p>Confira o link do convite.</p>' = '<h1>Page not found</h1><p>Check the invite link.</p>'
+  'Este convite já foi usado.' = 'This invite has already been used.'
+  'Este convite não vale mais (expirou ou foi cancelado).' = 'This invite is no longer valid (it expired or was cancelled).'
+  '<h1>Convite encerrado</h1><p>{0} Peça outro para quem te convidou.</p>' = '<h1>Invite closed</h1><p>{0} Ask the person who invited you for a new one.</p>'
+  '<h1>Pedido inválido</h1>' = '<h1>Invalid request</h1>'
+  'Muitas tentativas agora. Espere um minuto.' = 'Too many attempts right now. Wait a minute.'
+  '<h1>Pedido grande demais</h1>' = '<h1>Request too large</h1>'
+  'peça o endereço a quem te convidou' = 'ask the person who invited you for the address'
+}
+function Tc([string]$pt) { if ($Script:ConviteLang -eq 'en' -and $Script:ConviteEn.ContainsKey($pt)) { return $Script:ConviteEn[$pt] }; return $pt }
+
 # Usa um convite: cria a conta no EasyAuth e põe na lista de permitidos. Devolve '' se deu certo, ou o erro.
 function Use-Convite([string]$token, [string]$nick, [string]$senha, [string]$senha2) {
   # O bloco roda num escopo próprio: o erro sai como saída do bloco ('' = deu certo).
   return [string](Use-ConvitesTrava {
     $lista = @(Read-Convites)
     $c = $lista | Where-Object { $_.token -eq $token } | Select-Object -First 1
-    if (-not $c -or -not (Test-ConviteAberto $c)) { return 'Este convite não vale mais. Peça outro para quem te convidou.' }
+    if (-not $c -or -not (Test-ConviteAberto $c)) { return (Tc 'Este convite não vale mais. Peça outro para quem te convidou.') }
     $erro = ''
     $c.tentativas = [int]$c.tentativas + 1
-    if (-not (Test-NomeJogador $nick)) { $erro = 'O nick precisa ter de 3 a 16 letras, números ou _ (sem espaço nem acento).' }
-    elseif ($senha.Length -lt 6 -or $senha.Length -gt 64) { $erro = 'A senha precisa ter de 6 a 64 caracteres.' }
-    elseif ($senha -match '[\x00-\x1f\x7f]') { $erro = 'A senha tem um caractere que não dá para digitar no jogo.' }
-    elseif ($senha -cne $senha2) { $erro = 'As duas senhas não são iguais.' }
-    elseif (-not (Get-ProcessoServidor)) { $erro = 'O servidor está desligado agora. Peça para ligarem e tente de novo (o convite continua valendo).' }
-    elseif (Test-NickJaExiste $nick) { $erro = "O nick $nick já existe neste servidor. Escolha outro, ou peça a quem te convidou." }
+    if (-not (Test-NomeJogador $nick)) { $erro = Tc 'O nick precisa ter de 3 a 16 letras, números ou _ (sem espaço nem acento).' }
+    elseif ($senha.Length -lt 6 -or $senha.Length -gt 64) { $erro = Tc 'A senha precisa ter de 6 a 64 caracteres.' }
+    elseif ($senha -match '[\x00-\x1f\x7f]') { $erro = Tc 'A senha tem um caractere que não dá para digitar no jogo.' }
+    elseif ($senha -cne $senha2) { $erro = Tc 'As duas senhas não são iguais.' }
+    elseif (-not (Get-ProcessoServidor)) { $erro = Tc 'O servidor está desligado agora. Peça para ligarem e tente de novo (o convite continua valendo).' }
+    elseif (Test-NickJaExiste $nick) { $erro = (Tc 'O nick {0} já existe neste servidor. Escolha outro, ou peça a quem te convidou.') -f $nick }
     if (-not $erro) {
       try {
         # Senha entre aspas (o EasyAuth aceita espaço e símbolos assim); só \ e " precisam de escape.
@@ -109,7 +145,7 @@ function Use-Convite([string]$token, [string]$nick, [string]$senha, [string]$sen
         [void](Invoke-Rcon "auth register $nick $q" 8000)
         [void](Set-Permitido $nick $true)
         $c.usadoPor = $nick; $c.usadoEm = (Get-Date).ToString('o')
-      } catch { $erro = 'O servidor não respondeu. Tente de novo em um minuto.' }
+      } catch { $erro = Tc 'O servidor não respondeu. Tente de novo em um minuto.' }
     }
     Save-Convites $lista
     return $erro
@@ -213,8 +249,8 @@ function Get-HtmlSeguro([string]$t) { return [Net.WebUtility]::HtmlEncode($t) }
 
 function Get-PaginaConvite([string]$corpo) {
   return @"
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Convite · MCHostKit</title>
+<!DOCTYPE html><html lang="$(if ($Script:ConviteLang -eq 'en') { 'en' } else { 'pt-BR' })"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>$(Tc 'Convite') · MCHostKit</title>
 <style>
 @font-face { font-family:Monocraft; src:url('/fonte.ttf'); }
 * { box-sizing:border-box; }
@@ -238,30 +274,30 @@ small { color:#8d8d95; }
 function Get-CorpoFormulario([string]$token, [string]$servidor, [string]$erro, [string]$nick) {
   $e = if ($erro) { "<p class=`"erro`" role=`"alert`">$(Get-HtmlSeguro $erro)</p>" } else { '' }
   return @"
-<h1>Você foi convidado</h1>
-<p>Para o servidor <b>$(Get-HtmlSeguro $servidor)</b>. Escolha o nome que vai usar no jogo e uma senha.</p>
+<h1>$(Tc 'Você foi convidado')</h1>
+<p>$((Tc 'Para o servidor <b>{0}</b>. Escolha o nome que vai usar no jogo e uma senha.') -f (Get-HtmlSeguro $servidor))</p>
 $e
 <form method="post" action="/c/$token" autocomplete="off" style="display:flex;flex-direction:column;gap:12px">
-<label>Nick (o mesmo do seu Minecraft)<input name="nick" required minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" value="$(Get-HtmlSeguro $nick)" autocapitalize="off" spellcheck="false"></label>
-<label>Senha (você digita ela ao entrar)<input name="senha" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label>
-<label>Repita a senha<input name="senha2" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label>
-<button type="submit">Entrar na lista</button>
+<label>$(Tc 'Nick (o mesmo do seu Minecraft)')<input name="nick" required minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" value="$(Get-HtmlSeguro $nick)" autocapitalize="off" spellcheck="false"></label>
+<label>$(Tc 'Senha (você digita ela ao entrar)')<input name="senha" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label>
+<label>$(Tc 'Repita a senha')<input name="senha2" type="password" required minlength="6" maxlength="64" autocomplete="new-password"></label>
+<button type="submit">$(Tc 'Entrar na lista')</button>
 </form>
-<small>O convite vale uma vez só.</small>
+<small>$(Tc 'O convite vale uma vez só.')</small>
 "@
 }
 
 function Get-CorpoPronto([string]$nick, [string]$endereco) {
   return @"
-<h1>Pronto, $(Get-HtmlSeguro $nick)!</h1>
-<p>Você já está na lista do servidor.</p>
+<h1>$((Tc 'Pronto, {0}!') -f (Get-HtmlSeguro $nick))</h1>
+<p>$(Tc 'Você já está na lista do servidor.')</p>
 <ol>
-<li>Abra o Minecraft na versão $Script:ServidorMcVersao.</li>
-<li>Multijogador &gt; Adicionar servidor &gt; cole este endereço:</li>
+<li>$((Tc 'Abra o Minecraft na versão {0}.') -f $Script:ServidorMcVersao)</li>
+<li>$(Tc 'Multijogador &gt; Adicionar servidor &gt; cole este endereço:')</li>
 </ol>
 <code>$(Get-HtmlSeguro $endereco)</code>
-<ol start="3"><li>Ao entrar, digite <b>/login</b> e a sua senha no chat.</li></ol>
-<small>Pode fechar esta página.</small>
+<ol start="3"><li>$(Tc 'Ao entrar, digite <b>/login</b> e a sua senha no chat.')</li></ol>
+<small>$(Tc 'Pode fechar esta página.')</small>
 "@
 }
 
@@ -390,29 +426,31 @@ function Send-PaginaConvite($ctx, [int]$status, [string]$corpo) {
 # Só três caminhos existem: a fonte, a página de um convite (GET) e o envio do formulário (POST).
 function Invoke-PedidoConvite($ctx, [string]$fonte, $janela) {
   $req = $ctx.Request
+  $langs = @($req.UserLanguages)
+  $Script:ConviteLang = if ($langs.Count -and "$($langs[0])" -notlike 'pt*') { 'en' } else { 'pt' }
   $caminho = $req.Url.AbsolutePath
   if ($caminho -eq '/fonte.ttf' -and $req.HttpMethod -eq 'GET' -and (Test-Path $fonte)) {
     Send-RespostaConvite $ctx 200 ([IO.File]::ReadAllBytes($fonte)) 'font/ttf'; return
   }
-  if ($caminho -notmatch '^/c/([A-Za-z0-9_-]{20,40})$') { Send-PaginaConvite $ctx 404 '<h1>Página não encontrada</h1><p>Confira o link do convite.</p>'; return }
+  if ($caminho -notmatch '^/c/([A-Za-z0-9_-]{20,40})$') { Send-PaginaConvite $ctx 404 (Tc '<h1>Página não encontrada</h1><p>Confira o link do convite.</p>'); return }
   $token = $Matches[1]
   $c = Read-Convites | Where-Object { $_.token -eq $token } | Select-Object -First 1
   $cfg = Read-ServidorConfig
   $nomeSrv = if ($cfg.motd) { [string]$cfg.motd } else { 'Minecraft' }
   if (-not $c -or -not (Test-ConviteAberto $c)) {
-    $txt = if ($c -and $c.usadoPor) { 'Este convite já foi usado.' } else { 'Este convite não vale mais (expirou ou foi cancelado).' }
-    Send-PaginaConvite $ctx 410 "<h1>Convite encerrado</h1><p>$txt Peça outro para quem te convidou.</p>"; return
+    $txt = if ($c -and $c.usadoPor) { Tc 'Este convite já foi usado.' } else { Tc 'Este convite não vale mais (expirou ou foi cancelado).' }
+    Send-PaginaConvite $ctx 410 ((Tc '<h1>Convite encerrado</h1><p>{0} Peça outro para quem te convidou.</p>') -f $txt); return
   }
   if ($req.HttpMethod -eq 'GET') { Send-PaginaConvite $ctx 200 (Get-CorpoFormulario $token $nomeSrv '' ''); return }
-  if ($req.HttpMethod -ne 'POST') { Send-PaginaConvite $ctx 405 '<h1>Pedido inválido</h1>'; return }
+  if ($req.HttpMethod -ne 'POST') { Send-PaginaConvite $ctx 405 (Tc '<h1>Pedido inválido</h1>'); return }
 
   # Freio geral: no máximo 30 envios por minuto, de qualquer convite.
   $agora = Get-Date
   while ($janela.Count -and ($agora - $janela.Peek()).TotalSeconds -gt 60) { [void]$janela.Dequeue() }
-  if ($janela.Count -ge 30) { Send-PaginaConvite $ctx 429 (Get-CorpoFormulario $token $nomeSrv 'Muitas tentativas agora. Espere um minuto.' ''); return }
+  if ($janela.Count -ge 30) { Send-PaginaConvite $ctx 429 (Get-CorpoFormulario $token $nomeSrv (Tc 'Muitas tentativas agora. Espere um minuto.') ''); return }
   $janela.Enqueue($agora)
 
-  if ($req.ContentLength64 -gt 4096) { Send-PaginaConvite $ctx 413 '<h1>Pedido grande demais</h1>'; return }
+  if ($req.ContentLength64 -gt 4096) { Send-PaginaConvite $ctx 413 (Tc '<h1>Pedido grande demais</h1>'); return }
   $buf = New-Object byte[] 4096; $n = 0
   while ($n -lt 4096) { $r = $req.InputStream.Read($buf, $n, 4096 - $n); if ($r -le 0) { break }; $n += $r }
   Add-Type -AssemblyName System.Web
@@ -421,5 +459,5 @@ function Invoke-PedidoConvite($ctx, [string]$fonte, $janela) {
   $erro = Use-Convite $token $nick $senha $senha2
   if ($erro) { Send-PaginaConvite $ctx 400 (Get-CorpoFormulario $token $nomeSrv $erro $nick); return }
   $end = @(Get-EnderecosServidor | Where-Object { $_.tipo -notin @('Rede local') }) | Select-Object -First 1
-  Send-PaginaConvite $ctx 200 (Get-CorpoPronto $nick $(if ($end) { $end.endereco } else { 'peça o endereço a quem te convidou' }))
+  Send-PaginaConvite $ctx 200 (Get-CorpoPronto $nick $(if ($end) { $end.endereco } else { Tc 'peça o endereço a quem te convidou' }))
 }
