@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Servidor · MCHostKit</title>
+<link rel="preload" href="/Monocraft.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/central.css">
+<style>
+a { color:var(--amarelo); text-underline-offset:3px; }
+
+/* Grade do painel: topo largo; embaixo Jogadores/Endereços | Console | Mundo/Configurações */
+main { display:grid; gap:var(--esp); padding:var(--esp); align-items:start;
+  grid-template-columns:minmax(280px, 340px) minmax(0, 1fr) minmax(300px, 380px);
+  grid-template-areas:"topo topo topo" "esq console dir"; }
+#cInstalar, #cEstado { grid-area:topo; }
+#colEsq { grid-area:esq; } #cConsole { grid-area:console; } #colDir { grid-area:dir; }
+.coluna { display:flex; flex-direction:column; gap:var(--esp); min-width:0; }
+/* Desktop: o painel cabe na tela; só listas e console rolam por dentro */
+@media (min-width:1200px) and (min-height:620px) {
+  body { height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+  main { flex:1; min-height:0; grid-template-rows:auto minmax(0, 1fr); align-items:stretch; width:100%; }
+  /* A coluna não rola: cada painel rola por dentro, com o título parado no topo. */
+  .coluna { min-height:0; overflow:hidden; }
+  .coluna > .card { flex:0 1 auto; min-height:0; overflow:auto; }
+  .coluna > .card > h2, .coluna > details.card > summary { position:sticky; top:-14px; z-index:2; background:var(--card); margin:-14px -14px 0; padding:14px 14px 6px; }
+  #cConsole { min-height:0; }
+  #log { flex:1; height:auto; min-height:0; }
+  #cJogadores { flex:1 1 auto; min-height:220px; }
+  #cJogadores { overflow:hidden; }
+  #cJogadores .lista { flex:1 1 auto; min-height:0; max-height:none; }
+}
+@media (max-width:1199px) {
+  main { grid-template-columns:minmax(260px, 340px) minmax(0, 1fr); grid-template-areas:"topo topo" "esq console" "esq dir"; }
+}
+@media (max-width:820px) {
+  main { --esp:10px; grid-template-columns:minmax(0, 1fr); grid-template-areas:"topo" "esq" "console" "dir"; }
+  #log { height:320px; }
+  .grade { grid-template-columns:minmax(0, 1fr); }
+}
+
+h2 .cont { color:var(--sutil); font-size:12px; }
+h2 .fim { margin-left:auto; display:flex; gap:6px; align-items:center; }
+
+/* Topo: três blocos; a linha de controles (números, endereço, ações) fica na mesma base */
+.card.hero { flex-direction:row; flex-wrap:wrap; align-items:flex-end; gap:10px 28px; padding:14px 16px; }
+.hero-bloco { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.card.hero.off .hero-meio code { color:var(--sutil); }
+.estado { display:flex; align-items:center; gap:10px; min-height:24px; min-width:0; }
+#txtEstado { font-weight:normal; font-size:18px; text-shadow:2px 2px #3f3f3f; white-space:nowrap; }
+.nomeSrv { color:var(--apagado); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.nomeSrv::before { content:'· '; }
+.nomeSrv:empty { display:none; }
+.stats { display:flex; gap:6px; flex-wrap:wrap; }
+.stat { display:inline-flex; align-items:center; gap:8px; padding:5px 10px; background:var(--fundo2); border:2px solid var(--linha); color:#fff; white-space:nowrap; }
+.stat i.ic { color:var(--apagado); }
+.hero-meio { flex:1 1 360px; }
+.hero-meio > .rot { color:var(--apagado); font-size:12px; display:flex; align-items:center; gap:6px; min-height:24px; }
+.hero-meio code { font-size:16px; }
+/* Endereço + Copiar + Discord: um controle só (sem vãos) */
+.end.grupo { gap:0; }
+.end.grupo code { border-right:0; }
+.end.grupo button { margin-left:-2px; }
+.end.grupo button + button { border-left-color:#3a3a40; }
+.hero-acoes { margin-left:auto; }
+.hero-acoes .linha { flex-wrap:nowrap; gap:6px; }
+.hero-nota { flex-basis:100%; display:flex; gap:12px; flex-wrap:wrap; font-size:12px; }
+.hero-nota:has(p:empty + p:empty) { display:none; }
+.hero-nota p { color:var(--sutil); }
+.hero-nota p:empty { display:none; }
+.luz { width:14px; height:14px; border:2px solid #000; background:#555; flex:none; }
+.luz.on { background:var(--verde); box-shadow:inset 2px 2px #b8ffb8, inset -2px -2px #258025; }
+.luz.meio { background:var(--amarelo); box-shadow:inset 2px 2px #ffffd0, inset -2px -2px #a08a20; }
+.luz.p { width:10px; height:10px; }
+@media (max-width:600px) { .hero-acoes { margin-left:0; width:100%; } .hero-acoes .linha { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); } .hero-acoes button { padding:0 4px; gap:6px; } .hero-meio { flex-basis:100%; } }
+@media (max-width:420px) { .hero-acoes button { font-size:12px; } }
+
+/* Listas */
+.lista { display:flex; flex-direction:column; gap:4px; max-height:240px; overflow:auto; }
+.item { flex:none; display:flex; align-items:center; gap:8px; padding:4px 4px 4px 10px; background:var(--fundo2); border:2px solid var(--linha); min-height:38px; }
+.item .nome { flex:1; min-width:40px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.item .det { font-size:12px; }
+.vazio { color:var(--sutil); padding:6px 0; }
+.coroa.verde { color:#ffe066; }
+.end { display:flex; align-items:center; gap:6px; min-width:0; }
+.end code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:#000; border:2px solid #3a3a40; padding:6px 8px; font-family:inherit; color:var(--verde); }
+.end > .rot { flex:none; width:64px; color:var(--apagado); font-size:12px; }
+/* Até 1100 px os botões do endereço viram só ícone: o endereço é o que importa e não pode cortar. */
+@media (max-width:1100px) { #heroCopiar, #heroDiscord { width:var(--h); padding:0; justify-content:center; } #heroCopiar .rot, #heroDiscord .rot { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); } }
+@media (max-width:600px) { .hero-meio .end code { font-size:14px; } }
+
+/* Endereço público: faz parte do card (sem caixa dentro de caixa) */
+.publico { display:flex; flex-direction:column; gap:8px; }
+.publico b { font-weight:normal; }
+.publico .erro { color:var(--vermelho); }
+.publico .aviso { color:var(--amarelo); font-size:12px; }
+
+/* "Avançado": o que quase ninguém usa fica fechado, numa linha só (mesmo componente em todos os cards) */
+/* Domínio próprio */
+.dm { display:flex; flex-direction:column; gap:8px; }
+.dm-reg { display:grid; grid-template-columns:max-content minmax(0, 1fr) var(--hm); grid-auto-rows:var(--hm); gap:2px 10px; align-items:center; background:#000; border:2px solid #3a3a40; padding:8px 10px; font-size:12px; }
+.dm-reg .k { color:var(--sutil); }
+.dm-reg .v { color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dm-reg .v.alvo { color:var(--verde); }
+.dm-reg button { grid-column:3; }
+.dm-reg .sem { grid-column:2 / 4; }
+.dm-reg:empty { display:none; }
+.dm-status { font-size:12px; color:var(--sutil); min-width:0; }
+.dm-status.ok { color:var(--verde); }
+.dm-status.erro { color:var(--vermelho); }
+.dm-status.aviso { color:var(--amarelo); }
+.dm-nota { font-size:12px; color:var(--sutil); }
+details.avancado { border-top:2px solid var(--linha); padding-top:8px; }
+details.avancado > summary { display:flex; align-items:center; gap:8px; width:max-content; max-width:100%; min-height:var(--hm); color:var(--sutil); font-size:12px; }
+details.avancado > summary::before { content:''; width:0; height:0; border:4px solid transparent; border-left:5px solid currentColor; border-right:0; transition:transform .15s cubic-bezier(.2,.8,.2,1); }
+details.avancado[open] > summary::before { transform:rotate(90deg); }
+details.avancado > summary:hover { color:var(--amarelo); }
+details.avancado[open] > summary { margin-bottom:8px; }
+
+/* Convites abertos (acima da lista de jogadores) */
+.convites { display:flex; flex-direction:column; gap:4px; }
+.convites .item { border-color:#2c0070; }
+.convites .item i.ic { color:var(--apagado); }
+.cvEstado { font-size:12px; color:var(--amarelo); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.cvEstado.erro { color:var(--vermelho); }
+.sub { color:var(--apagado); font-size:12px; }
+a.botao { display:inline-flex; align-items:center; gap:8px; color:#fff; text-decoration:none; padding:6px 12px; border:2px solid #000; background:#6f6f6f; box-shadow:inset 2px 2px #9d9d9d, inset -2px -2px #464646; text-shadow:2px 2px #3f3f3f; }
+a.botao.verde { background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; }
+a.botao:hover, a.botao:focus-visible { outline:2px solid #fff; outline-offset:-2px; color:var(--amarelo); }
+
+/* Console */
+#log { background:#000; border:2px solid #3a3a40; height:420px; overflow:auto; padding:8px 10px; font-size:12px; line-height:1.55; overflow-wrap:anywhere; color:#d4d4d8; }
+#log > div { white-space:pre-wrap; padding-left:72px; text-indent:-72px; }
+#log .h { color:#6c6c74; }
+/* Tela estreita: sem recuo pendurado (a hora vira uma linha curta e a mensagem quebrava aos pedaços). */
+@media (max-width:600px) { #log > div { padding-left:0; text-indent:0; margin-bottom:4px; } #log .h { display:block; } }
+#log .n { font-size:11px; padding:0 4px; margin-right:6px; color:#000; }
+#log .w { color:var(--amarelo); } #log .w .n { background:var(--amarelo); }
+#log .e { color:var(--vermelho); } #log .e .n { background:var(--vermelho); }
+#log .j { color:var(--verde); }
+#log .vazio { text-indent:0; padding:0; display:flex; height:100%; align-items:center; justify-content:center; text-align:center; gap:10px; }
+.cmd { display:flex; gap:8px; }
+.cmd input { flex:1; }
+
+/* Mundo e configurações */
+.mundoAtual { display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--fundo2); border:2px solid var(--linha); }
+.mundoAtual b { font-weight:normal; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.grade { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.3fr); gap:8px 12px; align-items:center; }
+.grade label { color:var(--apagado); }
+.grade input { width:100%; }
+.grade .larga { grid-column:1 / -1; }
+textarea { font:inherit; color:#fff; background:#000; border:2px solid #a0a0a0; padding:6px 10px; outline:none; resize:vertical; min-height:calc(var(--h) * 2); caret-color:var(--amarelo); }
+textarea:focus { border-color:var(--amarelo); }
+.grade label.larga { margin-bottom:-4px; }
+details > summary { cursor:pointer; list-style:none; }
+details > summary::-webkit-details-marker { display:none; }
+details.card > summary h2::after { content:''; width:0; height:0; margin-left:2px; border:5px solid transparent; border-left:6px solid var(--apagado); border-right:0; transition:transform .15s cubic-bezier(.2,.8,.2,1); }
+details.card[open] > summary h2::after { transform:rotate(90deg); }
+details.card > summary:hover h2 { color:var(--amarelo); }
+details.card > summary:hover h2::after { border-left-color:var(--amarelo); }
+details > summary:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+details.card[open] > summary { margin-bottom:10px; }
+#cConfig > summary { display:flex; align-items:center; gap:8px; }
+#cConfig > summary h2 { margin:0; }
+#cConfig .acoesCfg { margin-left:auto; display:flex; gap:6px; }
+#cConfig:not([open]) .acoesCfg { display:none; }
+details.card { display:block; }
+details.card[open] > .linha { margin-top:10px; }
+.check { display:flex; gap:10px; align-items:flex-start; color:#ddd; line-height:1.5; cursor:pointer; }
+.check input { width:18px; height:18px; margin:2px 0 0; accent-color:#388030; flex:none; }
+.progresso { color:var(--amarelo); }
+.progresso:empty { display:none; }
+.oculto { display:none !important; }
+/* Ritmo único: toda altura de controle sai daqui (campo, botão, chip, endereço) */
+:root { --h:36px; --hm:28px; }
+@media (pointer:coarse) { :root { --h:40px; --hm:36px; } }
+input[type=text], input[type=number], select, button, .stat, .mundoAtual, .end code { height:var(--h); min-height:0; }
+input[type=text], input[type=number], select { padding:0 10px; }
+.end code { display:block; padding:0 10px; line-height:calc(var(--h) - 4px); }
+button { padding:0 12px; justify-content:center; }
+button.mini { height:var(--hm); padding:0 10px; }
+button.so-ic { width:var(--h); min-width:0; padding:0; }
+button.mini.so-ic { width:var(--hm); }
+button.info { width:22px; height:22px; }
+.stat { padding:0 12px; }
+.mundoAtual { padding:0 10px; }
+.card { padding:14px; gap:12px; }
+.item { min-height:0; height:calc(var(--hm) + 12px); padding:0 4px 0 10px; }
+.item .det { margin-right:6px; }
+/* Colunas laterais terminam na mesma linha do console */
+@media (min-width:1200px) and (min-height:620px) { #cMundo { flex:none; } #cConfig { flex:0 1 auto; } #cEnderecos { flex:0 10 auto; } }
+.grade { gap:10px 12px; }
+.grade label.ajuda { text-decoration:none; }
+.grade label.ajuda::after { content:''; display:inline-block; width:4px; height:4px; margin-left:6px; vertical-align:middle; background:var(--sutil); }
+#toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#000; border:2px solid var(--verde); padding:8px 14px; display:none; z-index:60; max-width:90vw; }
+#toast.erro { border-color:var(--vermelho); }
+</style>
+</head>
+<body>
+<header class="topo"><nav class="central-nav" data-aba="servidor"></nav></header>
+<script src="/ui.js"></script>
+<main>
+  <!-- Criar o servidor (só aparece antes de existir) -->
+  <section class="card oculto" id="cInstalar">
+    <h2><i data-ic="servidor"></i>Criar o servidor</h2>
+    <p>O servidor roda neste PC, sem o Minecraft aberto. Seus amigos entram por um endereço público grátis (playit.gg, sem instalar nada no PC deles) ou pelo Radmin VPN. Ele usa o Minecraft 26.3 com Fabric, o mod de login EasyAuth e o mod Companheiros, se estiver instalado.</p>
+    <label class="check"><input type="checkbox" id="eula"> <span>Li e aceito o <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener">EULA do Minecraft</a> (termos da Mojang para rodar um servidor).</span></label>
+    <div class="linha"><button class="verde" id="btInstalar" disabled><i data-ic="mais"></i>Criar servidor</button><span class="progresso" id="txtInstalar"></span></div>
+  </section>
+
+  <!-- Topo: situação, números, endereço e ações -->
+  <section class="card hero" id="cEstado">
+    <div class="hero-bloco hero-esq">
+      <div class="estado"><span class="luz" id="luz"></span><b id="txtEstado">Carregando...</b><span class="nomeSrv" id="txtNome"></span></div>
+      <div class="stats" id="stats">
+        <span class="stat" id="stJog" data-dica="Jogadores online agora / máximo"><i data-ic="perfil"></i><b>0/0</b></span>
+        <span class="stat" id="stTempo" data-dica="Tempo ligado"><i data-ic="relogio"></i><b>-</b></span>
+        <span class="stat" id="stMem" data-dica="Memória reservada para o servidor"><i data-ic="engrenagem"></i><b>-</b></span>
+      </div>
+    </div>
+    <div class="hero-bloco hero-meio" id="heroEnd">
+      <span class="rot"><i data-ic="globo"></i><span id="heroEndRot">Endereço para os amigos</span></span>
+      <div class="end grupo"><code id="heroEndTxt">...</code><button id="heroCopiar" data-dica="Copiar o endereço para mandar aos amigos"><i data-ic="copiar"></i><span class="rot">Copiar</span></button><button id="heroDiscord" data-dica="Copiar um convite pronto para colar no Discord.&#10;Leva nome, versão, endereços, como entrar e as regras." aria-label="Copiar convite para o Discord"><i data-ic="discord"></i><span class="rot">Discord</span></button></div>
+    </div>
+    <div class="hero-bloco hero-acoes">
+      <div class="linha">
+        <button class="verde" id="btLigar"><i data-ic="play"></i>Ligar</button>
+        <button id="btReiniciar" data-dica="Desliga e liga de novo. Quem estiver jogando cai."><i data-ic="atualizar"></i>Reiniciar</button>
+        <button class="vermelho" id="btDesligar" data-dica="Salva o mundo e desliga. Quem estiver jogando cai."><i data-ic="energia"></i>Desligar</button>
+      </div>
+    </div>
+    <div class="hero-nota"><p id="txtDetalhe"></p><p class="progresso" id="txtTarefa"></p></div>
+  </section>
+
+  <div class="coluna" id="colEsq">
+  <!-- Jogadores -->
+  <section class="card" id="cJogadores">
+    <h2><i data-ic="perfil"></i>Jogadores <span class="cont" id="contJog"></span>
+      <span class="fim"><button class="info" data-dica="Só entra quem está nesta lista.&#10;Coroa verde = admin (pode usar comandos).&#10;Clique na coroa para dar ou tirar."><i data-ic="info"></i></button></span></h2>
+    <div class="cmd"><input type="text" id="novoJogador" placeholder="Nome no jogo" maxlength="16" aria-label="Nome do jogador para permitir"><button class="verde so-ic" id="btPermitir" data-dica="Permitir este jogador (Enter)" aria-label="Permitir"><i data-ic="mais"></i></button><button class="so-ic" id="btConvidar" data-dica="Criar convite: um link em que o amigo escolhe o nick e a senha sozinho.&#10;Vale 1 vez, por 7 dias." aria-label="Criar convite"><i data-ic="carta"></i></button></div>
+    <div id="convites" class="convites oculto"></div>
+    <div id="jogadores" class="lista"></div>
+  </section>
+
+  <!-- Endereços -->
+  <section class="card" id="cEnderecos">
+    <h2><i data-ic="globo"></i>Como os amigos entram
+      <span class="fim"><button class="info" data-dica="No Minecraft: Multijogador > Adicionar servidor > cole o endereço.&#10;Na 1ª vez, cada um digita /register senha senha&#10;Depois: /login senha"><i data-ic="info"></i></button></span></h2>
+    <div id="playit" class="publico">
+      <div class="linha"><span class="luz p" id="plLuz"></span><b id="plTitulo">Endereço público</b>
+        <span class="fim linha" style="margin-left:auto;gap:6px">
+          <button class="mini so-ic" id="plAtualizar" data-dica="Atualizar o endereço público" aria-label="Atualizar"><i data-ic="atualizar"></i></button>
+          <button class="mini so-ic" id="plDesativar" data-dica="Desligar o endereço público neste PC" aria-label="Desligar endereço público"><i data-ic="energia"></i></button>
+        </span></div>
+      <p id="plTexto"></p>
+      <div class="linha oculto" id="plLinkLinha"><a class="botao verde" id="plLink" target="_blank" rel="noopener"><i data-ic="link"></i>Abrir playit.gg e aprovar</a></div>
+      <div id="plAvisos"></div>
+      <div class="linha">
+        <button class="verde" id="plAtivar"><i data-ic="globo"></i>Ativar endereço público</button>
+        <button id="plCancelar"><i data-ic="fechar"></i>Cancelar</button>
+      </div>
+    </div>
+    <details class="avancado" id="dominio">
+      <summary data-dica="Usar um endereço seu no lugar do playit.&#10;Ex.: mc.seudominio.com">Domínio próprio</summary>
+      <div class="dm">
+        <div class="cmd"><input type="text" id="dmNome" placeholder="mc.seudominio.com" aria-label="Seu domínio" spellcheck="false" autocomplete="off"><button class="verde" id="dmSalvar"><i data-ic="salvar"></i>Salvar</button><button class="so-ic oculto" id="dmRemover" data-dica="Parar de usar o domínio" aria-label="Remover domínio"><i data-ic="lixeira"></i></button></div>
+        <p id="dmPasso" data-dica="Registro.br, Cloudflare, Hostinger, GoDaddy...">Crie este registro no painel do seu domínio:</p>
+        <div id="dmRegistro" class="dm-reg"></div>
+        <div class="linha dm-ver"><button id="dmVerificar" data-dica="Confere na internet se o registro já está valendo"><i data-ic="atualizar"></i>Verificar</button><span id="dmStatus" class="dm-status"></span></div>
+        <p class="dm-nota">Na Cloudflare, deixe a nuvem cinza (só DNS). Pode levar até 1 hora para valer.</p>
+      </div>
+    </details>
+    <details class="avancado outros">
+      <summary data-dica="Radmin, rede local e outros jeitos de entrar">Outros endereços</summary>
+      <div id="enderecos" class="lista"></div>
+    </details>
+  </section>
+  </div>
+
+  <!-- Console -->
+  <section class="card" id="cConsole">
+    <h2><i data-ic="terminal"></i>Console
+      <span class="fim"><button class="info" data-dica="O que o servidor está fazendo, ao vivo.&#10;Amarelo = aviso, vermelho = erro, verde = entrou/saiu.&#10;Comandos sem a barra: time set day, say oi, gamemode creative Nome"><i data-ic="info"></i></button></span></h2>
+    <div id="log" role="log" aria-label="Console do servidor"></div>
+    <div class="cmd"><input type="text" id="comando" placeholder="time set day, say oi..." aria-label="Comando do servidor"><button id="btComando" data-dica="Enviar comando (Enter)"><i data-ic="play"></i>Enviar</button></div>
+  </section>
+
+  <div class="coluna" id="colDir">
+  <!-- Mundo e backups -->
+  <section class="card" id="cMundo">
+    <h2><i data-ic="bloco"></i>Mundo</h2>
+    <div class="mundoAtual" data-dica="Mundo que o servidor usa agora"><i data-ic="casa"></i><b id="txtMundo"></b></div>
+    <div class="linha">
+      <button id="btBackup" data-dica="Copia o mundo agora (pode jogar enquanto isso)"><i data-ic="disco"></i>Backup</button>
+      <button class="so-ic" id="btPastaBackups" data-dica="Abrir a pasta dos backups" aria-label="Abrir a pasta dos backups"><i data-ic="pasta"></i></button>
+    </div>
+    <div id="backups" class="lista"></div>
+    <details class="avancado">
+      <summary data-dica="Usar um mundo do seu singleplayer no servidor.&#10;O mundo é copiado; o original fica intacto.">Trocar de mundo</summary>
+      <div class="cmd"><select id="selMundo" style="flex:1" aria-label="Mundo para usar no servidor"></select><button class="so-ic" id="btImportar" aria-label="Usar este mundo"><i data-ic="baixar"></i></button></div>
+    </details>
+  </section>
+  <!-- Configurações -->
+  <details class="card" id="cConfig">
+    <summary><h2><i data-ic="engrenagem"></i>Configurações</h2>
+      <span class="fim acoesCfg"><button class="verde mini" id="btSalvar"><i data-ic="salvar"></i>Salvar</button><button class="mini so-ic" id="btPastaServidor" data-dica="Abrir a pasta do servidor" aria-label="Abrir a pasta do servidor"><i data-ic="pasta"></i></button></span></summary>
+    <div class="grade">
+      <label for="cfgMotd" class="ajuda" data-dica="Texto que aparece na lista de servidores do Minecraft">Nome na lista</label><input type="text" id="cfgMotd" maxlength="59">
+      <label for="cfgMax" class="ajuda" data-dica="Máximo de pessoas ao mesmo tempo">Jogadores</label><input type="number" id="cfgMax" min="1" max="100">
+      <label for="cfgMem" class="ajuda" id="rotMem" data-dica="Memória (MB) reservada para o servidor">Memória (MB)</label><input type="number" id="cfgMem" min="1024" step="512">
+      <label for="cfgBk" class="ajuda" data-dica="Quantos backups guardar">Backups</label><input type="number" id="cfgBk" min="1" max="100">
+      <label for="cfgRegras" class="ajuda larga" data-dica="Vão no convite do Discord (botão Discord no topo).&#10;Uma regra por linha.">Regras</label>
+      <textarea id="cfgRegras" class="larga" rows="3" maxlength="800" placeholder="Sem griefing&#10;Não pegue o que não é seu"></textarea>
+    </div>
+    <details class="avancado">
+      <summary data-dica="Só mude se souber o que está fazendo">Avançado</summary>
+      <div class="grade">
+        <label for="cfgPorta" class="ajuda" data-dica="Porta do servidor neste PC (padrão 25565)">Porta</label><input type="number" id="cfgPorta" min="1024" max="65535">
+      </div>
+    </details>
+  </details>
+  </div>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+const $ = id => document.getElementById(id);
+let E = null, cfgCarregada = false;
+
+function toast(t, erro) {
+  const el = $('toast'); el.textContent = t; el.className = erro ? 'erro' : ''; el.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', erro ? 6000 : 3000);
+}
+async function api(acao, dados) {
+  try {
+    const r = await fetch('/api/' + acao, { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Central':'1' }, body:JSON.stringify(dados || {}) });
+    const j = await r.json();
+    if (j.ok) toast(j.msg); else toast(j.erro || 'Algo deu errado.', true);
+    atualizar();
+    return j;
+  } catch (e) { toast('A Central não respondeu. Ela pode ter sido fechada.', true); }
+}
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+// Botão com ícone; sem texto vira botão só de ícone (o nome vai para a dica e para o leitor de tela).
+function btIc(cls, icone, txt, dica) {
+  const b = el('button', cls); b.innerHTML = '<i data-ic="' + icone + '"></i>';
+  if (txt) b.append(txt); else { b.classList.add('so-ic'); b.setAttribute('aria-label', dica); }
+  if (dica) b.dataset.dica = dica;
+  return b;
+}
+function quando(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+}
+function desde(iso) {
+  const m = Math.floor((Date.now() - new Date(iso)) / 60000);
+  if (m < 1) return 'agora'; if (m < 60) return m + ' min';
+  return Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+}
+const copiar = (txt, msg) => navigator.clipboard.writeText(txt).then(() => toast(msg));
+
+function render() {
+  const s = E.servidor, t = E.tarefa, inst = s.instalado;
+  $('cInstalar').classList.toggle('oculto', inst && !(t.rodando && t.nome === 'Criando o servidor'));
+  for (const id of ['cEstado', 'colEsq', 'colDir', 'cConsole']) $(id).classList.toggle('oculto', !inst);
+  $('btInstalar').disabled = !$('eula').checked || t.rodando;
+  $('txtInstalar').textContent = t.nome === 'Criando o servidor' ? (t.rodando ? t.texto : (t.erro || '')) : '';
+
+  // Topo
+  $('luz').className = 'luz' + (s.pronto ? ' on' : s.rodando ? ' meio' : '');
+  $('txtEstado').textContent = s.pronto ? 'Ligado' : s.rodando ? 'Ligando...' : 'Desligado';
+  $('cEstado').classList.toggle('off', !s.pronto);
+  $('txtDetalhe').textContent = s.pronto ? (s.jogadores.length ? 'Jogando: ' + s.jogadores.join(', ') : '')
+    : s.rodando ? 'Pode levar até 1 minuto.' : 'Ninguém entra enquanto estiver desligado.';
+  $('stats').classList.toggle('oculto', !s.pronto);
+  $('stJog').querySelector('b').textContent = `${s.online}/${s.max}`;
+  $('stTempo').querySelector('b').textContent = s.desde ? desde(s.desde) : '-';
+  $('stTempo').classList.toggle('oculto', !s.desde);
+  $('stMem').querySelector('b').textContent = Math.round(E.config.memoriaMB / 1024 * 10) / 10 + ' GB';
+  $('stMem').dataset.dica = `Memória reservada para o servidor (o PC tem ${Math.round(E.memoriaPcMB / 1024)} GB)`;
+  // Só aparece o que faz sentido agora: desligado = Ligar; ligado = Reiniciar e Desligar.
+  $('btLigar').classList.toggle('oculto', s.rodando);
+  $('btReiniciar').classList.toggle('oculto', !s.rodando);
+  $('btDesligar').classList.toggle('oculto', !s.rodando);
+  $('btLigar').disabled = t.rodando;
+  $('btDesligar').disabled = t.rodando;
+  $('btReiniciar').disabled = !s.pronto || t.rodando;
+  $('txtTarefa').textContent = t.rodando ? t.texto : (t.erro ? 'Erro: ' + t.erro : '');
+  $('txtTarefa').style.color = !t.rodando && t.erro ? 'var(--vermelho)' : '';
+
+  // Endereço principal no topo (o público, se houver); os outros ficam no card de endereços
+  $('txtNome').textContent = E.config.motd || '';
+  const principal = E.enderecos.find(a => a.tipo === 'Externo') || E.enderecos.find(a => /playit/i.test(a.tipo)) || E.enderecos[0];
+  $('heroEndTxt').textContent = principal ? principal.endereco : 'Nenhuma rede encontrada';
+  $('heroEndRot').textContent = !principal ? 'Endereço' : principal.tipo === 'Externo' ? 'Seu domínio' : /playit/i.test(principal.tipo) ? 'Endereço para os amigos' : 'Endereço (' + principal.tipo + ')';
+  $('heroCopiar').disabled = !principal;
+  $('heroCopiar').onclick = () => principal && copiar(principal.endereco, 'Endereço copiado. Mande para os amigos.');
+  $('heroDiscord').disabled = !principal;
+  const en = $('enderecos'); en.replaceChildren();
+  const outros = E.enderecos.filter(a => a !== principal);
+  if (!outros.length) en.append(el('div', 'vazio', 'Nenhum outro endereço.'));
+  for (const a of outros) {
+    const d = el('div', 'end'); const r = el('span', 'rot', a.tipo.replace(/ VPN$/i, '').replace(/^Rede local$/i, 'Local')); r.dataset.dica = a.tipo;
+    d.append(r, el('code', '', a.endereco));
+    const b = btIc('', 'copiar', '', 'Copiar ' + a.tipo); b.onclick = () => copiar(a.endereco, 'Endereço copiado.');
+    d.append(b); en.append(d);
+  }
+
+  renderPlayit(s);
+  renderDominio();
+  renderConvites();
+
+  // Jogadores
+  const jl = $('jogadores'); jl.replaceChildren();
+  const nomes = [...new Set([...E.permitidos, ...E.operadores])].sort((a, b) => a.localeCompare(b));
+  $('contJog').textContent = nomes.length ? `(${nomes.length})` : '';
+  if (!nomes.length) jl.append(el('div', 'vazio', 'Ninguém na lista. Digite um nome acima.'));
+  for (const n of nomes) {
+    const op = E.operadores.includes(n), on = s.jogadores.includes(n);
+    const it = el('div', 'item');
+    const luz = el('span', 'luz p' + (on ? ' on' : '')); luz.dataset.dica = on ? 'Jogando agora' : 'Fora do jogo';
+    it.append(luz, el('span', 'nome', n));
+    const bOp = btIc('mini coroa' + (op ? ' verde' : ''), 'coroa', '', op ? 'Admin. Clique para tirar.' : 'Tornar admin (pode usar comandos)');
+    bOp.setAttribute('aria-pressed', op);
+    bOp.onclick = () => api('operador', { nome:n, incluir:!op });
+    const bX = btIc('mini', 'lixeira', '', 'Tirar da lista');
+    bX.onclick = () => { if (confirm(`Tirar ${n} da lista? Ele não vai conseguir entrar.`)) api('permitido', { nome:n, incluir:false }); };
+    it.append(bOp, bX); jl.append(it);
+  }
+
+  // Mundo e backups
+  $('txtMundo').textContent = E.config.mundo;
+  $('btBackup').disabled = t.rodando;
+  const bl = $('backups'); bl.replaceChildren();
+  if (!E.backups.length) bl.append(el('div', 'vazio', 'Nenhum backup ainda.'));
+  for (const b of E.backups.slice(0, 6)) {
+    const it = el('div', 'item'); it.append(el('span', 'nome', b.nome), el('span', 'det', `${b.tamanhoMB} MB`)); bl.append(it);
+  }
+  const sel = $('selMundo'), atual = sel.value;
+  sel.replaceChildren();
+  if (!E.mundos.length) sel.append(el('option', '', 'Nenhum mundo nos perfis'));
+  for (const m of E.mundos) { const o = el('option', '', `${m.nome} (${m.perfil}, ${quando(m.data)})`); o.value = m.id; sel.append(o); }
+  if (atual) sel.value = atual;
+  $('btImportar').disabled = !E.mundos.length || s.rodando || t.rodando;
+  $('btImportar').dataset.dica = s.rodando ? 'Desligue o servidor para trocar o mundo' : 'Usar este mundo no servidor';
+
+  // Configurações (só preenche uma vez, para não apagar o que está sendo digitado)
+  if (!cfgCarregada) {
+    const c = E.config;
+    $('cfgMotd').value = c.motd; $('cfgMax').value = c.maxJogadores; $('cfgMem').value = c.memoriaMB;
+    $('cfgPorta').value = c.porta; $('cfgBk').value = c.manterBackups;
+    $('cfgRegras').value = c.regras || '';
+    $('rotMem').dataset.dica = `Memória (MB) reservada para o servidor. O PC tem ${Math.round(E.memoriaPcMB / 1024)} GB.`;
+    cfgCarregada = true;
+  }
+  const cmdOk = s.pronto;
+  $('btComando').disabled = !cmdOk; $('comando').disabled = !cmdOk;
+  $('comando').placeholder = cmdOk ? 'time set day, say oi...' : 'Ligue o servidor para mandar comandos';
+}
+
+// Convites: cada um é uma linha com validade, copiar e cancelar. O link só existe com a página no ar.
+function renderConvites() {
+  const C = E.convites, box = $('convites');
+  // Cada convite é a vaga do próximo jogador: com 2 na lista, o primeiro convite é o Jogador 3.
+  const naLista = new Set([...E.permitidos, ...E.operadores]).size;
+  const abertos = [...C.abertos].sort((a, b) => new Date(a.criado) - new Date(b.criado));
+  const chave = JSON.stringify([C.fase, C.erro, naLista, abertos.map(c => c.token + c.link)]);
+  box.classList.toggle('oculto', !abertos.length);
+  if (box.dataset.chave === chave) return; // não recria a cada 2 s (a dica aberta sumiria)
+  box.dataset.chave = chave; box.replaceChildren();
+  abertos.forEach((c, i) => {
+    const dias = Math.max(0, Math.ceil((new Date(c.expira) - Date.now()) / 86400000));
+    const it = el('div', 'item');
+    const ic = el('i'); ic.dataset.ic = 'carta';
+    const vaga = naLista + i + 1;
+    const nome = el('span', 'nome', `Convite: J${vaga}`); // J de Jogador; a coluna é estreita
+    nome.dataset.dica = `Vaga do Jogador ${vaga}.\nVira o nick do amigo quando ele usar o link.`;
+    nome.setAttribute('aria-label', `Convite para o jogador ${vaga}`);
+    const det = el('span', 'det', dias <= 1 ? 'vence hoje' : `${dias} dias`); det.dataset.dica = 'Vence em ' + quando(c.expira);
+    const bC = btIc('mini verde', 'copiar', '', c.link ? 'Copiar o link para mandar ao amigo' : 'O link aparece em instantes');
+    bC.disabled = !c.link; bC.onclick = () => copiar(c.link, 'Link copiado. Mande para o amigo.');
+    const bX = btIc('mini', 'fechar', '', 'Cancelar este convite');
+    bX.onclick = () => { if (confirm('Cancelar este convite? O link para de funcionar.')) api('convite-cancelar', { token:c.token }); };
+    it.append(ic, nome, det, bC, bX); box.append(it);
+  });
+  // O estado do link vem logo abaixo dos convites, que é de onde ele fala.
+  if (C.fase === 'erro') {
+    const p = el('div', 'cvEstado erro', C.erro);
+    const b = btIc('mini', 'atualizar', 'Tentar de novo'); b.onclick = () => api('convite-tentar');
+    p.append(b); box.append(p);
+  } else if (C.abertos.length && C.fase !== 'no-ar') {
+    box.append(el('div', 'cvEstado', C.fase === 'baixando' ? 'Preparando o link (na 1ª vez baixa uns 55 MB)...' : 'Preparando o link...'));
+  }
+}
+
+// Convite para o Discord (markdown do Discord). Híbrido: endereço público (domínio próprio ou playit)
+// para quem está longe, e Radmin/rede local para quem está na VPN ou na mesma casa.
+function mensagemDiscord() {
+  const c = E.config, g = E.regrasJogo || {}, s = E.servidor, v = E.versaoMc || '';
+  const MODO = { survival:'Sobrevivência', creative:'Criativo', adventure:'Aventura', spectator:'Espectador' };
+  const DIF = { peaceful:'Pacífico', easy:'Fácil', normal:'Normal', hard:'Difícil' };
+  const achar = re => E.enderecos.filter(a => re.test(a.tipo)).map(a => a.endereco);
+  const publico = achar(/^Externo$/)[0] || achar(/playit/i)[0];
+  const radmin = achar(/Radmin|Tailscale/i), local = achar(/Rede local/i);
+  const L = [`## 🎮 ${c.motd || 'Servidor de Minecraft'}`];
+  const resumo = [`Minecraft **${v}** (Fabric)`, g.hardcore ? '**Hardcore**' : (MODO[g.modo] || g.modo), DIF[g.dificuldade] || g.dificuldade, g.pvp ? 'PvP ligado' : 'Sem PvP', `até ${c.maxJogadores} jogadores`];
+  L.push(resumo.filter(Boolean).join(' · '));
+  L.push(s.pronto ? `🟢 **Online agora** (${s.online}/${s.max})` : '🔴 Offline agora. Aviso quando ligar!');
+  L.push('');
+  if (publico) L.push(`🌍 **De qualquer lugar:** \`${publico}\``);
+  if (radmin.length) L.push(`🔒 **Pelo Radmin VPN:** ${radmin.map(a => '`' + a + '`').join(' · ')}`);
+  if (local.length) L.push(`🏠 **Na mesma casa (Wi-Fi):** ${local.map(a => '`' + a + '`').join(' · ')}`);
+  L.push('', '**Como entrar**',
+    `1. Abra o Minecraft **${v}** → Multijogador → Adicionar servidor → cole o endereço`,
+    '2. Só entra quem está na lista: me mande seu nick ou peça um link de convite',
+    '3. Na 1ª vez digite `/register suaSenha suaSenha`; depois, só `/login suaSenha`',
+    '-# Entrou pelo link de convite? Use a senha que você escolheu lá: `/login suaSenha`');
+  const regras = (c.regras || '').split('\n').map(r => r.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
+  if (regras.length) L.push('', '**Regras**', ...regras.map(r => '- ' + r));
+  return L.join('\n');
+}
+
+// Endereço público pelo playit.gg
+// Domínio próprio: mostra o registro SRV que a pessoa cria no painel do domínio e confere se já vale.
+const DM = { alvo:null, salvo:null, carregou:false, pronto:false };
+const ZONA2 = /\.(com|net|org|gov|edu|art|blog|tec|app|dev)\.br$|\.co\.uk$|\.com\.(ar|mx|pt)$/;
+function partesDominio(nome) {
+  const p = nome.split('.'); const n = ZONA2.test(nome) ? 3 : 2;
+  return { sub: p.slice(0, -n).join('.'), zona: p.slice(-n).join('.') };
+}
+const limparDominio = t => t.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[\/?#].*$/, '').replace(/\.$/, '');
+async function apiDominio(acao, dados) {
+  const r = await fetch('/api/' + acao, { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Central':'1' }, body:JSON.stringify(dados || {}) });
+  const j = await r.json(); if (!j.ok) throw new Error(j.erro || 'Algo deu errado.'); return j;
+}
+function dmStatus(txt, tipo) { const e = $('dmStatus'); e.textContent = txt || ''; e.className = 'dm-status' + (tipo ? ' ' + tipo : ''); }
+function desenharRegistro() {
+  const box = $('dmRegistro'); box.replaceChildren();
+  const nome = limparDominio($('dmNome').value);
+  const a = DM.alvo;
+  $('dmPasso').classList.toggle('oculto', !a);
+  if (!a) { dmStatus(DM.pronto ? 'Ative o endereço público primeiro: o domínio aponta para ele.' : 'Conferindo...', DM.pronto ? 'aviso' : ''); return; }
+  const { sub, zona } = partesDominio(nome || 'mc.seudominio.com');
+  const linhas = [
+    ['Tipo', 'SRV'],
+    ['Nome', '_minecraft._tcp' + (sub ? '.' + sub : ''), 'O painel completa com .' + zona],
+    ['Destino', a.host, null, true],
+    ['Porta', String(a.porta)],
+    ['Resto', 'prioridade 0 · peso 5', 'TTL: deixe o padrão (Auto ou 300)'],
+  ];
+  for (const [k, v, dica, alvo] of linhas) {
+    const kk = el('span', 'k', k), vv = el('span', 'v' + (alvo ? ' alvo' : ''), v);
+    if (dica) vv.dataset.dica = dica;
+    box.append(kk, vv);
+    if (/^(Nome|Destino|Porta)$/.test(k)) { const b = btIc('mini', 'copiar', '', 'Copiar ' + k.toLowerCase()); b.onclick = () => copiar(v, k + ' copiado.'); box.append(b); }
+    else box.append(el('span'));
+  }
+}
+async function verificarDominio(silencioso) {
+  const nome = limparDominio($('dmNome').value);
+  if (!nome) { if (!silencioso) dmStatus('Digite o domínio primeiro.', 'erro'); return; }
+  dmStatus('Conferindo...'); $('dmVerificar').disabled = true;
+  try {
+    const d = (await apiDominio('dominio-verificar', { nome })).dados;
+    DM.alvo = d.alvo; DM.pronto = true; desenharRegistro();
+    dmStatus(d.msg, { ok:'ok', porta:'erro', errado:'erro', nada:'aviso', semAlvo:'aviso' }[d.estado] || '');
+  } catch (e) { dmStatus(e.message, 'erro'); }
+  $('dmVerificar').disabled = false;
+}
+function renderDominio() {
+  const salvo = E.config.enderecoExterno || '';
+  if (salvo !== DM.salvo) { DM.salvo = salvo; if (document.activeElement !== $('dmNome')) $('dmNome').value = salvo; }
+  $('dmRemover').classList.toggle('oculto', !salvo);
+}
+$('dominio').addEventListener('toggle', () => { if ($('dominio').open && !DM.carregou) { DM.carregou = true; desenharRegistro(); apiDominio('dominio-verificar', { nome:limparDominio($('dmNome').value) }).then(j => { DM.alvo = j.dados.alvo; DM.pronto = true; desenharRegistro(); dmStatus(j.dados.msg, { ok:'ok', porta:'erro', errado:'erro', nada:'aviso', semAlvo:'aviso' }[j.dados.estado] || ''); }).catch(e => dmStatus(e.message, 'erro')); } });
+$('dmNome').addEventListener('input', () => { desenharRegistro(); dmStatus(''); });
+$('dmNome').addEventListener('keydown', e => { if (e.key === 'Enter') $('dmSalvar').click(); });
+$('dmSalvar').onclick = async () => { const j = await api('dominio', { nome:limparDominio($('dmNome').value) }); if (j && j.ok) verificarDominio(true); };
+$('dmRemover').onclick = () => { if (confirm('Parar de usar o domínio? O topo volta a mostrar o endereço do playit.')) { $('dmNome').value = ''; api('dominio', { nome:'' }); dmStatus(''); desenharRegistro(); } };
+$('dmVerificar').onclick = () => verificarDominio(false);
+
+function renderPlayit(s) {
+  const P = E.playit, st = P.estado;
+  const mostra = (id, v) => $(id).classList.toggle('oculto', !v);
+  let titulo, texto, luz = '', erro = false, dica = '';
+  if (P.ativando) {
+    titulo = 'Ativando...'; texto = P.texto || ''; luz = ' meio';
+  } else if (st.configurado) {
+    if (!st.endereco) { titulo = 'Público: preparando'; texto = 'O playit ainda está gerando o endereço. Atualize em alguns segundos.'; luz = ' meio'; }
+    else if (st.rodando) { titulo = 'Público: no ar'; texto = ''; dica = 'Funciona de qualquer lugar, sem Radmin. É o endereço do topo.'; luz = ' on'; }
+    else { titulo = 'Público: pronto'; texto = ''; dica = 'Liga sozinho junto com o servidor.'; }
+  } else if (P.fase === 'erro') {
+    titulo = 'Público: não deu certo'; texto = P.erro; erro = true;
+  } else {
+    titulo = 'Endereço público';
+    texto = 'Grátis pelo playit.gg: amigos entram sem instalar nada.';
+    dica = 'Você entra (ou cria uma conta grátis) no site do playit uma única vez.';
+  }
+  $('plLuz').className = 'luz p' + luz;
+  $('plTitulo').textContent = titulo;
+  if (dica) { $('plTitulo').dataset.dica = dica; $('plTitulo').classList.add('ajuda'); } else { delete $('plTitulo').dataset.dica; $('plTitulo').classList.remove('ajuda'); }
+  $('plTexto').textContent = texto;
+  $('plTexto').className = erro ? 'erro' : '';
+  mostra('plTexto', !!texto);
+  const aguardando = P.ativando && P.fase === 'aguardando' && P.link;
+  mostra('plLinkLinha', aguardando);
+  if (aguardando) $('plLink').href = P.link;
+  const av = $('plAvisos'); av.replaceChildren();
+  if (st.configurado && !P.ativando) for (const a of st.avisos || []) {
+    const p = el('p', 'aviso', a.texto + ' ');
+    if (a.link) { const l = el('a', '', 'Abrir'); l.href = a.link; l.target = '_blank'; l.rel = 'noopener'; p.append(l); }
+    av.append(p);
+  }
+  mostra('plAvisos', av.childElementCount);
+  mostra('plAtivar', !P.ativando && !st.configurado);
+  $('plAtivar').lastChild.textContent = P.fase === 'erro' ? 'Tentar de novo' : 'Ativar endereço público';
+  mostra('plAtualizar', !P.ativando && st.configurado);
+  mostra('plCancelar', P.ativando);
+  mostra('plDesativar', !P.ativando && st.configurado);
+}
+
+async function atualizar() {
+  try {
+    const r = await fetch('/api/estado'); if (r.status === 401) { location.reload(); return; }
+    E = await r.json(); render();
+  } catch (e) { $('txtEstado').textContent = 'Central fechada'; $('luz').className = 'luz'; }
+}
+// Linha do log: hora apagada, sem o "[Server thread/INFO]:" (só marca WARN/ERRO).
+const RX_LOG = /^\[(\d\d:\d\d:\d\d)\] \[[^\]]*?\/(\w+)\]: ?(.*)$/s;
+function linhaLog(l) {
+  const m = RX_LOG.exec(l);
+  if (!m) return el('div', '', l);
+  const [, h, nivel, msg] = m;
+  const erro = nivel === 'ERROR' || nivel === 'FATAL', aviso = nivel === 'WARN';
+  const d = el('div', erro ? 'e' : aviso ? 'w' : /joined the game|left the game/.test(msg) ? 'j' : '');
+  d.append(el('span', 'h', h + '  '));
+  if (erro || aviso) d.append(el('span', 'n', erro ? 'ERRO' : 'AVISO'));
+  d.append(msg.replace(/^System chat: /, ''));
+  return d;
+}
+async function atualizarLog() {
+  if (!E || !E.servidor.instalado) return;
+  try {
+    const j = await (await fetch('/api/log')).json();
+    const log = $('log'); const fim = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+    if (!j.linhas.length) {
+      const v = el('div', 'vazio'); v.innerHTML = '<i data-ic="terminal"></i>';
+      v.append(E.servidor.rodando ? 'Esperando o servidor escrever algo...' : 'Ligue o servidor para ver o que acontece aqui.');
+      log.replaceChildren(v); return;
+    }
+    log.replaceChildren(...j.linhas.map(linhaLog));
+    if (fim) log.scrollTop = log.scrollHeight;
+  } catch (e) { }
+}
+
+$('eula').onchange = () => render();
+$('btInstalar').onclick = () => api('instalar', { eula:$('eula').checked });
+$('btLigar').onclick = () => api('ligar');
+$('btDesligar').onclick = () => { if (confirm('Desligar o servidor? Quem estiver jogando vai ser desconectado.')) api('desligar'); };
+$('btReiniciar').onclick = () => { if (confirm('Reiniciar o servidor? Quem estiver jogando vai ser desconectado.')) api('reiniciar'); };
+$('btBackup').onclick = () => api('backup');
+$('btPastaBackups').onclick = () => api('abrir-pasta', { qual:'backups' });
+$('btPastaServidor').onclick = () => api('abrir-pasta', { qual:'servidor' });
+$('btImportar').onclick = () => {
+  const o = $('selMundo').selectedOptions[0]; if (!o || !o.value) return;
+  if (confirm(`Usar "${o.textContent}" como mundo do servidor? O mundo atual do servidor ganha um backup antes, se tiver o mesmo nome.`)) api('importar', { id:o.value });
+};
+$('btPermitir').onclick = async () => { const n = $('novoJogador').value.trim(); if (!n) return; const j = await api('permitido', { nome:n, incluir:true }); if (j && j.ok) $('novoJogador').value = ''; };
+$('btConvidar').onclick = () => api('convite-criar');
+$('novoJogador').onkeydown =e => { if (e.key === 'Enter') $('btPermitir').click(); };
+$('btSalvar').onclick = () => api('config', {
+  motd:$('cfgMotd').value, maxJogadores:+$('cfgMax').value, memoriaMB:+$('cfgMem').value,
+  porta:+$('cfgPorta').value, manterBackups:+$('cfgBk').value, regras:$('cfgRegras').value });
+$('heroDiscord').onclick = () => E && copiar(mensagemDiscord(), 'Convite copiado. Cole no Discord.');
+$('btComando').onclick = async () => {
+  const c = $('comando').value.trim().replace(/^\//, ''); if (!c) return;
+  const j = await api('comando', { comando:c }); if (j && j.ok) $('comando').value = '';
+  setTimeout(atualizarLog, 300);
+};
+$('comando').onkeydown = e => { if (e.key === 'Enter') $('btComando').click(); };
+$('plAtivar').onclick = () => api('playit-ativar');
+$('plCancelar').onclick = () => api('playit-cancelar');
+$('plAtualizar').onclick = () => api('playit-atualizar');
+$('plDesativar').onclick = () => { if (confirm('Desligar o endereço público neste PC? Quem usa esse endereço não vai conseguir entrar. O túnel continua na sua conta do playit.gg.')) api('playit-desativar'); };
+// Em tela grande sobra espaço: Configurações já abertas.
+if (matchMedia('(min-width:1200px)').matches) $('cConfig').open = true;
+
+atualizar().then(atualizarLog);
+setInterval(atualizar, 2000);
+setInterval(atualizarLog, 2000);
+</script>
+</body>
+</html>
