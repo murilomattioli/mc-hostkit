@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galeria · MCHostKit</title>
+<link rel="preload" href="/Monocraft.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/central.css">
+<style>
+/* Página: filtros à esquerda (rolam por dentro) | resultados ocupando o resto */
+.pagina { display:grid; grid-template-columns:280px minmax(0, 1fr); gap:var(--esp); padding:var(--esp); align-items:start; }
+#filtros { position:sticky; top:calc(var(--topo) + var(--esp)); max-height:calc(100vh - var(--topo) - var(--esp) * 2); overflow:auto; gap:14px; }
+.f-topo { display:flex; align-items:center; gap:8px; }
+.f-topo h2 { flex:1; }
+#nAtivos { font-size:12px; color:#000; background:var(--amarelo); padding:0 6px; line-height:18px; }
+#nAtivos:empty { display:none; }
+.grupo { display:flex; flex-direction:column; gap:4px; border-top:2px solid var(--linha); padding-top:10px; }
+.grupo h3 { margin:0 0 4px; font-size:12px; font-weight:normal; color:var(--sutil); }
+
+/* Opção de filtro: linha inteira clicável, contagem à direita, marcada = verde */
+button.op { display:flex; align-items:center; gap:8px; width:100%; height:32px; min-height:0; padding:0 10px 0 8px; text-align:left;
+  background:var(--fundo2); border:2px solid var(--linha); box-shadow:none; text-shadow:none; color:#ddd; font-size:13px; }
+button.op::before { content:''; width:12px; height:12px; flex:none; border:2px solid #000; background:#000; box-shadow:inset 0 0 0 1px #4a4a52; }
+button.op .nome { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+button.op .n { font-size:11px; color:var(--sutil); }
+button.op:hover, button.op:focus-visible { outline:2px solid #fff; outline-offset:-2px; color:var(--amarelo); }
+button.op[aria-pressed="true"] { color:#fff; border-color:#255a1f; background:#1d2b1b; }
+button.op[aria-pressed="true"]::before { background:var(--verde); box-shadow:inset 2px 2px #b8ffb8, inset -2px -2px #258025; }
+button.op[aria-pressed="true"] .n { color:#b8e0b0; }
+button.op:not(:disabled):active { transform:none; }
+.largura { display:flex; align-items:center; gap:8px; }
+.largura input { width:100px; height:32px; padding:0 8px; }
+.largura span { color:var(--sutil); font-size:12px; }
+
+/* Barra de busca */
+.resultados { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.busca { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; padding:10px; }
+.campo-busca { flex:1 1 320px; position:relative; display:flex; min-width:0; }
+.campo-busca i.ic { position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--sutil); pointer-events:none; }
+.campo-busca input { flex:1; height:36px; padding:0 10px 0 34px; }
+.campo-busca input::-webkit-search-cancel-button { filter:invert(1) brightness(.7); cursor:pointer; }
+#ordem { height:36px; padding:0 8px; }
+.busca button { height:36px; min-height:0; display:inline-flex; align-items:center; gap:8px; }
+#verSel[aria-pressed="true"] { background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; }
+#abrirFiltros { display:none; }
+
+/* Resumo: total + filtros ativos (cada um sai com um clique) */
+.resumo { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:28px; }
+#info { color:var(--apagado); margin-right:6px; }
+#info b { color:#fff; font-weight:normal; }
+.pilula { display:inline-flex; align-items:center; gap:6px; height:28px; min-height:0; padding:0 8px; font-size:12px; background:#2c2c31; box-shadow:inset 2px 2px #3a3a40, inset -2px -2px #18181b; text-shadow:none; }
+.pilula i.ic { color:var(--sutil); filter:none; }
+.pilula:hover i.ic { color:var(--amarelo); }
+
+/* Cartões */
+#grade { display:grid; grid-template-columns:repeat(auto-fill, minmax(232px, 1fr)); gap:var(--esp); padding-bottom:80px; }
+.obra { padding:0; gap:0; position:relative; }
+.obra:hover, .obra:focus-within { outline:2px solid #fff; outline-offset:-2px; }
+.obra.sel { outline:2px solid var(--verde); outline-offset:-2px; }
+.thumb { aspect-ratio:16/10; background:#0d0d0f; overflow:hidden; display:grid; place-items:center; border-bottom:2px solid #000; color:#3a3a40; position:relative; }
+/* Carregando: bloco escuro com brilho passando; a imagem só aparece inteira, com um fade curto. */
+.thumb::before { content:''; position:absolute; inset:0; background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,.05) 50%, transparent 70%) #141417; background-size:300% 100%; animation:brilho 1.4s linear infinite; }
+.thumb::after { content:''; position:absolute; width:28px; height:28px; background:#1f1f24; box-shadow:inset 4px 4px #2a2a30, inset -4px -4px #18181c; }
+.thumb img { position:relative; z-index:1; width:100%; height:100%; object-fit:cover; display:block; opacity:0; transition:opacity .3s cubic-bezier(.2,.8,.2,1); }
+.thumb.ok img { opacity:1; }
+.thumb.ok::before, .thumb.ok::after, .thumb.sem::before, .thumb.sem::after { display:none; }
+.thumb.sem { background:#111114; }
+.thumb.sem small { position:absolute; bottom:8px; font-size:11px; color:var(--sutil); }
+@keyframes brilho { from { background-position:100% 0; } to { background-position:-200% 0; } }
+@media (prefers-reduced-motion:reduce) { .thumb::before { animation:none; } .thumb img { transition:none; } }
+.thumb.sem i.ic { transform:scale(2); filter:none; }
+.selo { position:absolute; top:8px; left:8px; z-index:2; display:flex; gap:4px; }
+.selo span { background:#000c; border:2px solid #000; padding:0 6px; height:22px; display:inline-flex; align-items:center; font-size:11px; color:#ddd; }
+.selo .mod { background:#4a2475; color:#fff; box-shadow:inset 0 2px #7a3cbf; }
+/* Estrela: mesmo botão do jogo (cinza com relevo), ícone centralizado; marcada fica verde. */
+.obra button.estrela { position:absolute; top:8px; right:8px; z-index:2; width:32px; height:32px; min-width:0; min-height:0; padding:0;
+  display:inline-flex; align-items:center; justify-content:center; }
+.obra button.estrela i.ic { margin:0; }
+button.estrela[aria-pressed="true"] { background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; color:#ffe066; }
+.corpo { padding:12px 12px 0; display:flex; flex-direction:column; gap:6px; flex:1; }
+.titulo { color:#fff; font-size:14px; text-decoration:none; line-height:1.4; min-height:2.8em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.titulo:hover { color:var(--amarelo); }
+.corpo .det { font-size:12px; line-height:1.45; color:var(--sutil); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.corpo .det b { font-weight:normal; color:#ddd; }
+.medidas { display:flex; flex-wrap:wrap; gap:4px; }
+.medidas span { font-size:11px; height:20px; display:inline-flex; align-items:center; padding:0 6px; background:#2c2c31; color:#ddd; }
+.medidas .fmt { background:transparent; color:var(--sutil); box-shadow:inset 0 0 0 1px #3a3a40; }
+/* Rodapé: ação principal ocupando a largura toda, sempre na mesma linha de baixo. */
+.obra .mandar:hover { background:var(--verdeEsc); }
+.obra .mandar { margin:auto -12px 0 !important; align-self:stretch; justify-content:center; height:36px; padding:0 12px; font-size:12px;
+  border-width:2px 0 0; border-color:#000; }
+.corpo > :nth-last-child(2) { margin-bottom:6px; }
+.chip { display:inline-flex; align-items:center; font-size:12px; padding:3px 8px; cursor:pointer; background:#3a3a40; color:#fff; }
+.chip:hover { outline:2px solid #fff; outline-offset:-2px; color:var(--amarelo); }
+
+#mais, .nada { grid-column:1/-1; text-align:center; color:var(--sutil); padding:24px; }
+.nada { display:flex; flex-direction:column; align-items:center; gap:10px; padding:48px 16px; }
+.nada b { color:#fff; font-weight:normal; font-size:15px; }
+
+#painelSel { display:none; position:fixed; right:16px; bottom:16px; z-index:6; padding:10px; box-shadow:inset 2px 2px #2c2c31, inset -2px -2px #111, 4px 4px #000; flex-direction:row; align-items:center; gap:8px; }
+#painelSel.on { display:flex; }
+#painelSel button { height:36px; min-height:0; }
+
+/* Tela estreita: filtros viram um painel que abre e fecha */
+@media (max-width:900px) {
+  .pagina { grid-template-columns:minmax(0, 1fr); }
+  #filtros { display:none; position:static; max-height:none; order:2; }
+  #filtros.aberto { display:flex; }
+  .resultados { order:3; }
+  #abrirFiltros { display:inline-flex; }
+  #abrirFiltros[aria-expanded="true"] { background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; }
+  .pagina > .busca { order:1; }
+}
+@media (max-width:600px) {
+  .busca .rot { display:none; }
+  .busca button { width:40px; padding:0; justify-content:center; }
+  #ordem { flex:1; }
+  #grade { grid-template-columns:minmax(0, 1fr); }
+  #painelSel { left:8px; right:8px; bottom:8px; justify-content:space-between; }
+  #painelSel #selTxt { font-size:12px; }
+}
+</style>
+</head>
+<body>
+<header class="topo"><nav class="central-nav" data-aba="galeria"></nav></header>
+<script src="/ui.js"></script>
+<div class="pagina">
+  <aside class="card" id="filtros" aria-label="Filtros">
+    <div class="f-topo">
+      <h2><i data-ic="filtro"></i>Filtros <span id="nAtivos"></span></h2>
+      <button class="mini" id="limpar" disabled data-dica="Tira todos os filtros e a busca">Limpar</button>
+    </div>
+    <section class="grupo"><h3>Tipo</h3><div id="fGrupo" class="opcoes"></div></section>
+    <section class="grupo"><h3>Tamanho (lado maior, em blocos)</h3><div id="fTam" class="opcoes"></div></section>
+    <section class="grupo"><h3>Largura máxima</h3>
+      <label class="largura"><input id="maxLado" type="number" min="1" inputmode="numeric" placeholder="ex.: 40" aria-label="Largura máxima em blocos"><span>blocos de largura ou fundo</span></label>
+    </section>
+    <section class="grupo"><h3>Site</h3><div id="fFonte" class="opcoes"></div></section>
+    <section class="grupo"><h3>Mais</h3><div id="fExtra" class="opcoes"></div></section>
+  </aside>
+
+  <section class="resultados">
+    <div class="card busca">
+      <div class="campo-busca"><i data-ic="lupa"></i><input id="busca" type="search" placeholder="Buscar: casa medieval, castelo, fazenda de ferro..." aria-label="Buscar construções" spellcheck="false"></div>
+      <select id="ordem" aria-label="Ordem">
+        <option value="">Misturado</option>
+        <option value="tamA">Menores primeiro</option>
+        <option value="tamD">Maiores primeiro</option>
+        <option value="blocosA">Menos blocos</option>
+        <option value="blocosD">Mais blocos</option>
+        <option value="nome">Nome (A-Z)</option>
+      </select>
+      <button id="verSel" aria-pressed="false" data-dica="Mostrar só as que você marcou com a estrela"><i data-ic="estrela"></i><span class="rot">Marcadas</span> <span id="nSel">0</span></button>
+      <button id="abrirFiltros" aria-expanded="false" aria-controls="filtros" data-dica="Mostrar os filtros"><i data-ic="filtro"></i><span class="rot">Filtros</span></button>
+    </div>
+    <div class="resumo">
+      <span id="info"></span>
+      <span id="ativos" class="linha" style="gap:6px"></span>
+      <button class="info" data-dica="Clique na imagem para abrir a página original e baixar.&#10;A estrela separa as suas favoritas (fica salvo neste PC).&#10;Adicionar ao jogo manda direto para o menu do mod.">i</button>
+    </div>
+    <main id="grade" aria-live="polite"></main>
+  </section>
+</div>
+<div id="painelSel" class="card" role="region" aria-label="Marcadas">
+  <span id="selTxt"></span>
+  <button class="verde" id="copiar" data-dica="Copia nome, site e link de cada uma"><i data-ic="copiar"></i>Copiar links</button>
+  <button id="baixarLista" data-dica="Salva a lista num arquivo de texto"><i data-ic="baixar"></i><span class="rot">Salvar</span></button>
+  <button id="limparSel" data-dica="Desmarcar todas" aria-label="Desmarcar todas"><i data-ic="fechar"></i></button>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/dados.js"></script>
+<!-- Construções escaneadas pelos NPCs (geradas na hora pela Central). -->
+<script src="/escaneados.js"></script>
+<script>
+const C = {}; window.CAMPOS.forEach((c, i) => C[c] = i);
+const ITENS = window.ITENS;
+for (const r of (window.ESCANEADOS || []).slice().reverse()) {
+  if (!r.titulo || !r.url || ITENS.some(it => it[C.url] === r.url)) continue;
+  const d = Array.isArray(r.dims) ? r.dims : null, m = d ? Math.max(...d) : 0;
+  const vm = /(\d+)\.(\d+)/.exec(r.versao || ''), vnum = vm ? (+vm[1] >= 2 ? +vm[1] + vm[2] / 100 : 1 + vm[2] / 100) : null;
+  const tags = (r.modulos || []).map(x => x.nome).concat(r.tags || []).filter((t, i, a) => t && a.indexOf(t) === i);
+  const it = [];
+  Object.assign(it, { [C.titulo]:String(r.titulo).slice(0, 90), [C.img]:r.img || '', [C.url]:r.url, [C.fonte]:'escaneado', [C.grupo]:'Escaneados',
+    [C.cat]:'Escaneado' + (r.npc ? ' por ' + r.npc : ''), [C.dims]:d, [C.blocos]:r.blocos || null, [C.versao]:r.versao || '', [C.vnum]:vnum,
+    [C.formatos]:r.formatos || ['litematic'], [C.autor]:r.autor || '', [C.tags]:tags.slice(0, 10), [C.mod]:0,
+    [C.tam]:!d ? '' : m <= 30 ? 'P' : m <= 80 ? 'M' : m <= 200 ? 'G' : 'E' });
+  ITENS.unshift(it);
+}
+const NOMES_FONTE = { 'escaneado':'Meus escaneados', 'mcbuild':'McBuild', 'mc-schematics':'mc-schematics', 'mineschematic':'MineSchematic', 'schemstudio':'Schematic Studio', 'phantom':'PhantomMarket' };
+const TAMS = [['P', 'Pequena', 'até 30'], ['M', 'Média', '31 a 80'], ['G', 'Grande', '81 a 200'], ['E', 'Enorme', 'mais de 200'], ['?', 'Sem medida', '']];
+const EXTRAS = [['semMod', 'Sem mods', 'Só blocos do jogo normal'], ['comInfo', 'Com medidas', 'Só as que têm tamanho conhecido']];
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('pt-BR');
+const sel = new Set(JSON.parse(localStorage.getItem('galeriaSel') || '[]'));
+const f = { grupos:new Set(), tams:new Set(), fontes:new Set(), semMod:false, comInfo:false, soSel:false };
+
+// Embaralha uma vez de forma estável para misturar as fontes na ordem padrão.
+let semente = 7; const rnd = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+const ordemBase = ITENS.map((_, i) => i); for (let i = ordemBase.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ordemBase[i], ordemBase[j]] = [ordemBase[j], ordemBase[i]]; }
+const textoBusca = ITENS.map(it => (it[C.titulo] + ' ' + it[C.cat] + ' ' + it[C.grupo] + ' ' + it[C.tags].join(' ') + ' ' + it[C.autor]).toLowerCase());
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
+function contar(campo) { const m = {}; ITENS.forEach(it => { const v = it[campo] || '?'; m[v] = (m[v] || 0) + 1; }); return m; }
+
+// Opções de filtro: uma linha por valor, com a contagem total.
+const ops = []; // { tipo, valor, nome, b }
+function opcao(caixa, tipo, valor, nome, n, dica) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'op'; b.setAttribute('aria-pressed', 'false');
+  b.innerHTML = '<span class="nome">' + esc(nome) + '</span>' + (n != null ? '<span class="n">' + fmt(n) + '</span>' : '');
+  if (dica) b.dataset.dica = dica;
+  b.onclick = () => alternar(tipo, valor);
+  caixa.append(b); ops.push({ tipo, valor, nome, b });
+}
+function conjunto(tipo) { return { grupo:f.grupos, tam:f.tams, fonte:f.fontes }[tipo]; }
+function alternar(tipo, valor) {
+  if (tipo === 'extra') f[valor] = !f[valor];
+  else { const s = conjunto(tipo); s.has(valor) ? s.delete(valor) : s.add(valor); }
+  render();
+}
+const cg = contar(C.grupo);
+Object.keys(cg).sort((a, b) => a === 'Outros' ? 1 : b === 'Outros' ? -1 : cg[b] - cg[a]).forEach(g => opcao($('fGrupo'), 'grupo', g, g, cg[g]));
+const ct = contar(C.tam);
+TAMS.forEach(([v, nome, faixa]) => opcao($('fTam'), 'tam', v, nome + (faixa ? ' · ' + faixa : ''), ct[v] || 0));
+const cf = contar(C.fonte);
+Object.keys(NOMES_FONTE).filter(k => cf[k]).forEach(k => opcao($('fFonte'), 'fonte', k, NOMES_FONTE[k], cf[k]));
+EXTRAS.forEach(([v, nome, dica]) => opcao($('fExtra'), 'extra', v, nome, null, dica));
+
+function passa(i) {
+  const it = ITENS[i];
+  if (f.grupos.size && !f.grupos.has(it[C.grupo])) return false;
+  if (f.tams.size && !f.tams.has(it[C.tam] || '?')) return false;
+  if (f.fontes.size && !f.fontes.has(it[C.fonte])) return false;
+  if (f.semMod && it[C.mod]) return false;
+  if (f.comInfo && !it[C.dims]) return false;
+  if (f.soSel && !sel.has(it[C.url])) return false;
+  const ml = parseInt($('maxLado').value); if (ml > 0 && (!it[C.dims] || Math.max(it[C.dims][0], it[C.dims][2]) > ml)) return false;
+  const q = $('busca').value.trim().toLowerCase();
+  if (q) { const t = textoBusca[i]; for (const p of q.split(/\s+/)) if (!t.includes(p)) return false; }
+  return true;
+}
+const vol = it => it[C.dims] ? it[C.dims][0] * it[C.dims][1] * it[C.dims][2] : null;
+function ordenar(lista) {
+  const o = $('ordem').value; if (!o) return lista;
+  if (o === 'nome') return lista.sort((a, b) => ITENS[a][C.titulo].localeCompare(ITENS[b][C.titulo]));
+  const chave = { tamA:vol, tamD:vol, blocosA:it => it[C.blocos], blocosD:it => it[C.blocos] }[o];
+  const desc = o.endsWith('D');
+  return lista.sort((a, b) => { const x = chave(ITENS[a]), y = chave(ITENS[b]); if (x == null) return 1; if (y == null) return -1; return desc ? y - x : x - y; });
+}
+
+// Filtros ativos: viram etiquetas que saem com um clique.
+function ativos() {
+  const l = [];
+  for (const o of ops) {
+    const on = o.tipo === 'extra' ? f[o.valor] : conjunto(o.tipo).has(o.valor);
+    o.b.setAttribute('aria-pressed', String(on));
+    if (on) l.push([o.nome, () => alternar(o.tipo, o.valor)]);
+  }
+  const ml = parseInt($('maxLado').value); if (ml > 0) l.push(['Até ' + ml + ' de largura', () => { $('maxLado').value = ''; render(); }]);
+  const q = $('busca').value.trim(); if (q) l.push(['"' + q + '"', () => { $('busca').value = ''; render(); }]);
+  if (f.soSel) l.push(['Só marcadas', () => { f.soSel = false; render(); }]);
+  return l;
+}
+function desenharAtivos() {
+  const l = ativos(), box = $('ativos'); box.replaceChildren();
+  for (const [nome, tirar] of l) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pilula'; b.setAttribute('aria-label', 'Tirar filtro ' + nome);
+    b.innerHTML = '<span>' + esc(nome) + '</span><i data-ic="fechar"></i>'; b.onclick = tirar; box.append(b);
+  }
+  $('nAtivos').textContent = l.length ? l.length : '';
+  $('limpar').disabled = !l.length;
+  $('verSel').setAttribute('aria-pressed', String(f.soSel));
+  $('abrirFiltros').querySelector('.rot').textContent = l.length ? 'Filtros (' + l.length + ')' : 'Filtros';
+}
+
+let atual = [], mostrados = 0; const LOTE = 120;
+function render() {
+  atual = ordenar(ordemBase.filter(passa)); mostrados = 0; $('grade').innerHTML = '';
+  $('info').innerHTML = '<b>' + fmt(atual.length) + '</b> de ' + fmt(ITENS.length) + ' construções';
+  desenharAtivos();
+  if (!atual.length) {
+    const n = document.createElement('div'); n.className = 'nada';
+    n.innerHTML = '<b>Nada encontrado com esses filtros.</b><span>Tente outra palavra ou tire algum filtro.</span>';
+    const b = document.createElement('button'); b.textContent = 'Limpar filtros'; b.onclick = limparTudo; n.append(b);
+    $('grade').append(n); return;
+  }
+  mais();
+}
+function card(i) {
+  const it = ITENS[i], d = it[C.dims], on = sel.has(it[C.url]);
+  const med = [];
+  if (d) med.push('<span>' + d[0] + '×' + d[1] + '×' + d[2] + '</span>');
+  if (it[C.blocos]) med.push('<span>' + fmt(it[C.blocos]) + ' blocos</span>');
+  if (it[C.versao]) med.push('<span>MC ' + esc(it[C.versao]) + '</span>');
+  if (it[C.formatos].length) it[C.formatos].forEach(x => med.push('<span class="fmt">.' + esc(x) + '</span>'));
+  const el = document.createElement('article'); el.className = 'card obra' + (on ? ' sel' : '');
+  el.innerHTML = '<a class="thumb" href="' + esc(it[C.url]) + '" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img ' + (mostrados < 12 ? 'fetchpriority="high"' : 'loading="lazy"') + ' decoding="async" referrerpolicy="no-referrer" alt=""></a>' +
+    '<div class="selo"><span>' + esc(NOMES_FONTE[it[C.fonte]] || it[C.fonte]) + '</span>' + (it[C.mod] ? '<span class="mod">mods</span>' : '') + '</div>' +
+    '<button class="estrela" aria-pressed="' + on + '" data-dica="Marcar com estrela (fica salvo neste PC)" aria-label="Marcar"><i data-ic="estrela"></i></button>' +
+    '<div class="corpo"><a class="titulo" href="' + esc(it[C.url]) + '" target="_blank" rel="noopener">' + esc(it[C.titulo]) + '</a>' +
+    '<div class="det">' + esc(it[C.grupo]) + (it[C.autor] ? ' · por <b>' + esc(it[C.autor]) + '</b>' : '') + '</div>' +
+    (med.length ? '<div class="medidas">' + med.join('') + '</div>' : '') + '</div>';
+  const img = el.querySelector('img');
+  img.onload = () => img.parentNode && img.parentNode.classList.add('ok');
+  img.onerror = () => { const t = img.parentNode; if (!t) return; t.classList.add('sem'); t.innerHTML = '<i data-ic="bloco"></i><small>sem imagem</small>'; if (window.UI) UI.pintar(t); };
+  if (it[C.img]) img.src = it[C.img]; else img.onerror();
+  el.querySelector('.estrela').onclick = e => {
+    const u = it[C.url]; sel.has(u) ? sel.delete(u) : sel.add(u);
+    const agora = sel.has(u); e.currentTarget.setAttribute('aria-pressed', String(agora)); el.classList.toggle('sel', agora); salvarSel();
+  };
+  return el;
+}
+function mais() {
+  const g = $('grade'), fim = Math.min(mostrados + LOTE, atual.length), frag = document.createDocumentFragment();
+  for (; mostrados < fim; mostrados++) frag.appendChild(card(atual[mostrados]));
+  const velho = $('mais'); if (velho) velho.remove();
+  g.appendChild(frag);
+  if (mostrados < atual.length) { const m = document.createElement('div'); m.id = 'mais'; m.textContent = 'Carregando mais...'; g.appendChild(m); obs.observe(m); }
+}
+const obs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { obs.unobserve(e.target); mais(); } }), { rootMargin:'800px' });
+
+function salvarSel() {
+  localStorage.setItem('galeriaSel', JSON.stringify([...sel]));
+  $('nSel').textContent = sel.size; $('selTxt').textContent = sel.size === 1 ? '1 marcada' : sel.size + ' marcadas';
+  $('painelSel').classList.toggle('on', sel.size > 0);
+}
+function listaSel() { return ITENS.filter(it => sel.has(it[C.url])).map(it => it[C.titulo] + ' | ' + NOMES_FONTE[it[C.fonte]] + ' | ' + it[C.url]).join('\n'); }
+function aviso(t) { const x = $('toast'); x.textContent = t; x.style.display = 'block'; clearTimeout(aviso.t); aviso.t = setTimeout(() => x.style.display = 'none', 2200); }
+function limparTudo() { f.grupos.clear(); f.tams.clear(); f.fontes.clear(); f.semMod = f.comInfo = f.soSel = false; $('busca').value = ''; $('maxLado').value = ''; render(); }
+$('copiar').onclick = () => navigator.clipboard.writeText(listaSel()).then(() => aviso('Links copiados. É só colar no chat.'));
+$('baixarLista').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([listaSel()], { type:'text/plain' })); a.download = 'construcoes-marcadas.txt'; a.click(); };
+$('limparSel').onclick = () => { if (confirm('Desmarcar todas as marcadas?')) { sel.clear(); salvarSel(); f.soSel = false; render(); } };
+$('verSel').onclick = () => { f.soSel = !f.soSel; render(); window.scrollTo(0, 0); };
+$('limpar').onclick = limparTudo;
+$('abrirFiltros').onclick = () => { const a = $('filtros').classList.toggle('aberto'); $('abrirFiltros').setAttribute('aria-expanded', String(a)); };
+let espera; $('busca').oninput = () => { clearTimeout(espera); espera = setTimeout(render, 200); };
+$('maxLado').oninput = () => { clearTimeout(espera); espera = setTimeout(render, 300); };
+$('ordem').onchange = render;
+salvarSel(); render();
+</script>
+<script src="/mandar.js"></script>
+</body>
+</html>
