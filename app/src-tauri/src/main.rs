@@ -62,12 +62,14 @@ fn aplicar_moldura(janela: &WebviewWindow) {
     }
 }
 
-fn iniciar_central(janela: WebviewWindow, pasta: PathBuf) -> Option<Child> {
+fn iniciar_central(janela: WebviewWindow, pasta: PathBuf, versao: String) -> Option<Child> {
     let script = pasta.join("tools").join("central.ps1");
     let filho = Command::new("powershell.exe")
         .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
         .arg(&script)
         .arg("-Imprimir")
+        // A Central compara esta versão com a última release para oferecer a atualização.
+        .env("MCHK_VERSAO", versao)
         .current_dir(&pasta)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -119,7 +121,8 @@ fn main() {
             let janela = app.get_webview_window("main").expect("janela principal");
             aplicar_moldura(&janela);
             let pasta = caminho_simples(app.path().resource_dir()?);
-            let filho = iniciar_central(janela, pasta);
+            let versao = app.package_info().version.to_string();
+            let filho = iniciar_central(janela, pasta, versao);
             *app.state::<Central>().0.lock().unwrap() = filho;
             Ok(())
         })
