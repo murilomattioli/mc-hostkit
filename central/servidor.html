@@ -504,8 +504,8 @@ function renderConvites() {
   }
 }
 
-// Convite para o Discord (markdown do Discord). Híbrido: endereço público (domínio próprio ou playit)
-// para quem está longe, e Radmin/rede local para quem está na VPN ou na mesma casa.
+// Convite para o Discord (markdown do Discord). Feito para quem nunca entrou: um endereço só, em destaque,
+// e três passos. O resto (modo, dificuldade, outros endereços) vai em letra miúda.
 function mensagemDiscord() {
   // O convite sai no idioma da Central (I18N.t troca o texto e encaixa os valores nos {n}).
   const T = I18N.t;
@@ -514,24 +514,26 @@ function mensagemDiscord() {
   const DIF = { peaceful:T('Pacífico'), easy:T('Fácil'), normal:T('Normal'), hard:T('Difícil') };
   const achar = re => E.enderecos.filter(a => re.test(a.tipo)).map(a => a.endereco);
   const publico = achar(/^Externo$/)[0] || achar(/playit/i)[0];
-  const radmin = achar(/Radmin|Tailscale/i), local = achar(/Rede local/i);
+  const radmin = achar(/Radmin|Tailscale/i)[0], local = achar(/Rede local/i)[0];
+  // Um endereço principal: o público; sem ele, o da VPN; sem VPN, o da rede de casa.
+  const principal = publico || radmin || local;
   const L = [`## 🎮 ${c.motd || T('Servidor de Minecraft')}`];
-  const resumo = [`Minecraft **${v}** (Fabric)`, g.hardcore ? '**Hardcore**' : (MODO[g.modo] || g.modo), DIF[g.dificuldade] || g.dificuldade, g.pvp ? T('PvP ligado') : T('Sem PvP'), T('até {1} jogadores', c.maxJogadores)];
-  L.push(resumo.filter(Boolean).join(' · '));
-  L.push(s.pronto ? T('🟢 **Online agora** ({1}/{2})', s.online, s.max) : T('🔴 Offline agora. Aviso quando ligar!'));
+  L.push(`Minecraft Java **${v}** · ` + (g.hardcore ? '**Hardcore**' : (MODO[g.modo] || g.modo || '')));
+  if (!s.pronto) L.push(T('🔴 Desligado agora. Aviso quando ligar!'));
   L.push('');
-  // Com endereço público, só ele vai: Radmin e rede local confundem quem lê e o Radmin pode estar
-  // instalado sem ser usado (o adaptador fica ligado no Windows). Eles continuam em "Outros endereços".
-  if (publico) L.push(T('🌍 **De qualquer lugar:** {1}', '`' + publico + '`'));
-  else {
-    if (radmin.length) L.push(T('🔒 **Pelo Radmin VPN:** {1}', radmin.map(a => '`' + a + '`').join(' · ')));
-    if (local.length) L.push(T('🏠 **Na mesma casa (Wi-Fi):** {1}', local.map(a => '`' + a + '`').join(' · ')));
+  if (principal) {
+    L.push(principal === publico ? T('**Endereço**') : principal === radmin ? T('**Endereço** (precisa do Radmin VPN)') : T('**Endereço** (só na mesma casa)'));
+    L.push('`' + principal + '`');
+    if (!publico && radmin && local) L.push(T('-# Está na mesma casa? Use {1}', '`' + local + '`'));
+    L.push('');
   }
-  L.push('', T('**Como entrar**'),
-    T('1. Abra o Minecraft **{1}** → Multijogador → Adicionar servidor → cole o endereço', v),
-    T('2. Só entra quem está na lista: me mande seu nick ou peça um link de convite'),
-    T('3. Na 1ª vez digite `/register suaSenha suaSenha`; depois, só `/login suaSenha`'),
-    T('-# Entrou pelo link de convite? Use a senha que você escolheu lá: `/login suaSenha`'));
+  L.push(T('**Primeira vez?**'),
+    T('1. Peça o seu link de convite e escolha nele o seu nick e a sua senha'),
+    T('2. No Minecraft **{1}**: Multijogador → Adicionar servidor → cole o endereço', v),
+    T('3. Ao entrar, digite `/login suaSenha`'));
+  const det = [DIF[g.dificuldade] || g.dificuldade, g.pvp ? T('PvP ligado') : T('Sem PvP'), T('até {1} jogadores', c.maxJogadores)].filter(Boolean);
+  // Linha em branco antes da letra miúda: colada logo abaixo, o Discord pode juntá-la ao passo 3.
+  L.push('', T('-# Entrou sem link de convite? Na 1ª vez digite `/register suaSenha suaSenha`.'), '-# ' + det.join(' · '));
   const regras = (c.regras || '').split('\n').map(r => r.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
   if (regras.length) L.push('', T('**Regras**'), ...regras.map(r => '- ' + r));
   return L.join('\n');
