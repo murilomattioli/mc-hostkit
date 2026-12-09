@@ -20,6 +20,7 @@ Hospede um servidor de Minecraft Java Edition para os amigos no seu próprio PC 
 - [Como o app é montado](#como-o-app-é-montado)
 - [Desenvolvimento](#desenvolvimento)
 - [Solução de problemas](#solução-de-problemas)
+- [Aspectos legais e licença](#aspectos-legais-e-licença)
 
 ## Recursos
 
@@ -69,7 +70,7 @@ Todos os mundos do PC num lugar só, com busca, ordem e filtro por perfil. O mun
 
 ### Galeria
 
-Milhares de construções de sites públicos, com filtros por tipo e tamanho. **Adicionar ao jogo** guarda a construção no menu **Construções** do mod, para usar no jogo. Você escolhe a pasta e as tags antes.
+Links para milhares de construções publicadas em outros sites, com filtros por tipo e tamanho. Você baixa cada arquivo no site original. **Adicionar ao jogo** guarda a construção no menu **Construções** do mod, para usar no jogo. Você escolhe a pasta e as tags antes.
 
 ![Aba Galeria](docs/img/hostkit-galeria.png)
 
@@ -142,5 +143,50 @@ O texto vermelho mostra o motivo. Feche o app e abra de novo. Se o erro continua
 <summary>O link de convite não abre</summary>
 
 A Cloudflare limita quantos links novos dá para criar em pouco tempo. Espere alguns minutos antes de tentar de novo: tentar várias vezes seguidas faz o bloqueio durar mais.
+
+</details>
+
+## Aspectos legais e licença
+
+O código do app está sob a [Licença MIT](LICENSE). Você pode usar, alterar e compartilhar, desde que mantenha o aviso da licença.
+
+> NÃO É UM PRODUTO OFICIAL DO MINECRAFT. NÃO É APROVADO PELA MOJANG OU PELA MICROSOFT NEM ASSOCIADO A ELAS.
+
+Minecraft é uma marca da Mojang Synergies AB. "MC" é usado só para dizer com o que o app funciona.
+
+### O jogo, o servidor e as contas
+
+- O app não inclui o Minecraft. Para criar o servidor, ele baixa o [inicializador de servidor do Fabric](https://fabricmc.net/use/server/), que pega os arquivos do servidor na Mojang, no seu PC.
+- O servidor só liga depois que você aceita o [EULA do Minecraft](https://aka.ms/MinecraftEULA) na Central.
+- Cada jogador precisa da própria licença do [Minecraft Java Edition](https://www.minecraft.net/pt-br/store/minecraft-java-bedrock-edition-pc). O app não cria, não confere e não gerencia contas.
+- O servidor aceita perfis sem login da Microsoft para amigos que usam outros launchers. Só entra quem está na lista, e cada um entra com senha ([EasyAuth](https://modrinth.com/mod/easyauth)).
+- Você é responsável pelo servidor, por quem convida e por seguir o [EULA do Minecraft](https://www.minecraft.net/pt-br/eula) e as [Diretrizes de uso do Minecraft](https://www.minecraft.net/pt-br/usage-guidelines). Não cobre pelo acesso ao jogo.
+
+### Galeria
+
+- A Galeria é uma lista de links para construções publicadas em outros sites. As construções são dos autores e continuam nesses sites.
+- Você baixa cada arquivo no site original. **Adicionar ao jogo** só copia o arquivo que você baixou para a pasta do mod no seu PC.
+- Confira a licença de cada construção antes de compartilhar ou publicar.
+
+### Seus dados
+
+- Tudo fica no seu PC: lista de jogadores, senhas (guardadas pelo EasyAuth no servidor), mundos, backups e configurações.
+- O app não envia nada para os desenvolvedores.
+- Os convites e o endereço público usam serviços de terceiros ([playit.gg](https://playit.gg), [Cloudflare](https://www.cloudflare.com/pt-br/) e [localhost.run](https://localhost.run)). Os termos deles valem enquanto estão em uso.
+
+### Programas de terceiros
+
+<details>
+<summary>Lista de projetos de terceiros</summary>
+
+| Projeto | Como o app usa | Licença |
+| --- | --- | --- |
+| Inicializador de servidor do [Fabric](https://fabricmc.net/) | Baixado do fabricmc.net | Apache-2.0 |
+| [Fabric API](https://modrinth.com/mod/fabric-api) | Baixado do Modrinth | Apache-2.0 |
+| [EasyAuth](https://modrinth.com/mod/easyauth) | Baixado do Modrinth | MIT |
+| [playit agent](https://github.com/playit-cloud/playit-agent) | Baixado do GitHub | BSD-2-Clause |
+| [cloudflared](https://github.com/cloudflare/cloudflared) | Baixado do GitHub | Apache-2.0 |
+| [Tauri](https://tauri.app/) | Janela do app e instalador | MIT ou Apache-2.0 |
+| [Monocraft](https://github.com/IdreesInc/Monocraft) | Fonte da Central, incluída em `assets/fonts` | SIL Open Font License 1.1 ([texto](assets/fonts/Monocraft-OFL.txt)) |
 
 </details>

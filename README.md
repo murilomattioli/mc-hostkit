@@ -20,6 +20,7 @@ Host a Minecraft Java Edition server for your friends on your own Windows PC. Ev
 - [How the app is built](#how-the-app-is-built)
 - [Development](#development)
 - [Troubleshooting](#troubleshooting)
+- [Legal and license](#legal-and-license)
 
 ## Features
 
@@ -71,7 +72,7 @@ All the worlds on the PC in one place, with search, sorting and a filter by prof
 
 ### Gallery
 
-Thousands of builds from public sites, with filters by type and size. **Add to the game** saves the build in the mod's **Builds** menu, ready to use in the game. You choose the folder and the tags first.
+Links to thousands of builds published on other sites, with filters by type and size. You download each file on the original site. **Add to the game** saves the build in the mod's **Builds** menu, ready to use in the game. You choose the folder and the tags first.
 
 ![Gallery tab](docs/img/hostkit-galeria.png)
 
@@ -144,5 +145,50 @@ The red text shows the reason. Close the app and open it again. If the error sta
 <summary>The invite link does not open</summary>
 
 Cloudflare limits how many new links you can create in a short time. Wait a few minutes before you try again: many attempts in a row make the block last longer.
+
+</details>
+
+## Legal and license
+
+The app's code is under the [MIT License](LICENSE). You can use, change and share it, as long as you keep the license notice.
+
+> NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
+
+Minecraft is a trademark of Mojang Synergies AB. "MC" is used only to describe what the app works with.
+
+### The game, the server and the accounts
+
+- The app does not include Minecraft. To create the server, it downloads the [Fabric server launcher](https://fabricmc.net/use/server/), which gets the server files from Mojang on your PC.
+- The server only starts after you accept the [Minecraft EULA](https://aka.ms/MinecraftEULA) in the Central.
+- Each player needs their own [Minecraft Java Edition](https://www.minecraft.net/store/minecraft-java-bedrock-edition-pc) license. The app does not create, check or manage accounts.
+- The server accepts profiles without a Microsoft login so friends on other launchers can join. Only players on the list can enter, and each one logs in with a password ([EasyAuth](https://modrinth.com/mod/easyauth)).
+- You are responsible for the server, for who you invite and for following the [Minecraft EULA](https://www.minecraft.net/eula) and the [Minecraft Usage Guidelines](https://www.minecraft.net/usage-guidelines). Do not charge for access to the game.
+
+### Gallery
+
+- The Gallery is a list of links to builds published on other sites. The builds belong to their authors and stay on those sites.
+- You download each file on the original site. **Add to the game** only copies the file you downloaded into the mod folder on your PC.
+- Check the license of each build before you share or publish it.
+
+### Your data
+
+- Everything stays on your PC: player list, passwords (stored by EasyAuth on the server), worlds, backups and settings.
+- The app sends nothing to the developers.
+- Invites and the public address use third-party services ([playit.gg](https://playit.gg), [Cloudflare](https://www.cloudflare.com/) and [localhost.run](https://localhost.run)). Their terms apply while they are in use.
+
+### Third-party software
+
+<details>
+<summary>List of third-party projects</summary>
+
+| Project | How the app uses it | License |
+| --- | --- | --- |
+| [Fabric](https://fabricmc.net/) server launcher | Downloaded from fabricmc.net | Apache-2.0 |
+| [Fabric API](https://modrinth.com/mod/fabric-api) | Downloaded from Modrinth | Apache-2.0 |
+| [EasyAuth](https://modrinth.com/mod/easyauth) | Downloaded from Modrinth | MIT |
+| [playit agent](https://github.com/playit-cloud/playit-agent) | Downloaded from GitHub | BSD-2-Clause |
+| [cloudflared](https://github.com/cloudflare/cloudflared) | Downloaded from GitHub | Apache-2.0 |
+| [Tauri](https://tauri.app/) | App window and installer | MIT or Apache-2.0 |
+| [Monocraft](https://github.com/IdreesInc/Monocraft) | Font of the Central, included in `assets/fonts` | SIL Open Font License 1.1 ([text](assets/fonts/Monocraft-OFL.txt)) |
 
 </details>
