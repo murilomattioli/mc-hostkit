@@ -159,13 +159,67 @@ function Get-NavCentral([string]$aba) {
     $on = if ($a[0] -eq $aba) { ' class="on" aria-current="page"' } else { '' }
     $h += '<a href="/' + $a[0] + '"' + $on + ' data-dica="' + $a[3] + '" aria-label="' + $a[1] + '"><i data-ic="' + $a[2] + '"></i><span class="rot">' + $a[1] + '</span></a>'
   }
+  # Atualização: fica escondido até o atualizacao.js achar uma versão nova.
+  $h += '<button type="button" class="dir atualizar oculto" id="btAtualizar"><i data-ic="baixar"></i><span class="rot">Atualizar</span></button>'
   # Idioma: o rótulo e a dica certos vêm do i18n.js (que sabe o idioma escolhido).
   $h += '<button type="button" class="dir" id="btIdioma" translate="no" data-dica="Switch to English" aria-label="Switch to English"><i data-ic="globo"></i><span class="rot">EN</span></button>'
   $h += '</nav>'
   return $h
 }
 # Scripts de idioma no <head> de toda página: traduzem enquanto a página é montada.
-$Script:HeadIdioma = '<script src="/i18n-en.js"></script><script src="/i18n.js"></script>'
+$Script:HeadIdioma = '<script src="/i18n-en.js"></script><script src="/i18n.js"></script><script src="/atualizacao.js" defer></script>'
+
+# ---------- atualização do app ----------
+# O app MCHostKit passa a própria versão em MCHK_VERSAO. Sem ela (Central aberta pelo painel do SplitKit),
+# não há o que atualizar por aqui. A versão nova vem da última release pública do GitHub.
+$Script:AppVersao = [string]$env:MCHK_VERSAO
+$Script:RepoApp = 'murilomattioli/mc-hostkit'
+$Script:Atualizacao = @{ quando = [datetime]::MinValue; dados = $null }
+
+function ConvertTo-Versao([string]$s) {
+  $v = $null; if ([version]::TryParse(($s -replace '^v', '' -replace '-.*$', ''), [ref]$v)) { return $v }; return $null
+}
+
+function Get-AtualizacaoApp([switch]$Forcar) {
+  $atual = ConvertTo-Versao $Script:AppVersao
+  if (-not $atual) { return [ordered]@{ atual = ''; nova = '' } }
+  # Consulta no máximo a cada 6 horas (falhas: 30 minutos), para não pesar na API do GitHub.
+  $idade = (Get-Date) - $Script:Atualizacao.quando
+  $validade = if ($Script:Atualizacao.dados) { 6 } else { 0.5 }
+  if ($Forcar -or $idade.TotalHours -ge $validade) {
+    $Script:Atualizacao.quando = Get-Date; $Script:Atualizacao.dados = $null
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+      $hdr = @{ 'User-Agent' = "MCHostKit/$Script:AppVersao"; 'Accept' = 'application/vnd.github+json' }
+      $r = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Script:RepoApp/releases/latest" -Headers $hdr -TimeoutSec 8
+      $exe = @($r.assets | Where-Object { $_.name -like '*-setup.exe' }) | Select-Object -First 1
+      if ($exe) { $Script:Atualizacao.dados = @{ tag = [string]$r.tag_name; url = [string]$exe.browser_download_url; tamanho = [long]$exe.size } }
+    } catch { }
+  }
+  $d = $Script:Atualizacao.dados
+  $nova = if ($d -and (ConvertTo-Versao $d.tag) -gt $atual) { ($d.tag -replace '^v', '') } else { '' }
+  return [ordered]@{ atual = [string]$atual; nova = $nova }
+}
+
+# Baixa o instalador e o abre no modo de atualização: /P mostra só o progresso e fecha o app sozinho,
+# /UPDATE mantém os atalhos e /R abre o app de novo no fim. A Central fecha logo depois de responder,
+# para liberar a porta para a Central nova. O servidor do Minecraft é outro processo e continua.
+function Start-AtualizacaoApp {
+  if ($Script:Tarefa.rodando) { throw 'Espere a tarefa atual terminar antes de atualizar.' }
+  $info = Get-AtualizacaoApp -Forcar
+  if (-not $info.nova) { throw 'Não há versão nova para instalar.' }
+  $d = $Script:Atualizacao.dados
+  $pasta = Join-Path $env:TEMP 'mchostkit-update'
+  New-Item -ItemType Directory -Force -Path $pasta | Out-Null
+  $arq = Join-Path $pasta ([IO.Path]::GetFileName(([uri]$d.url).AbsolutePath))
+  try {
+    Invoke-WebRequest -UseBasicParsing -Uri $d.url -Headers @{ 'User-Agent' = "MCHostKit/$Script:AppVersao" } -OutFile $arq -TimeoutSec 120
+  } catch { throw "Não deu para baixar a atualização: $($_.Exception.Message)" }
+  if ($d.tamanho -and (Get-Item -LiteralPath $arq).Length -ne $d.tamanho) { throw 'O download da atualização veio incompleto. Tente de novo.' }
+  Start-Process -FilePath $arq -ArgumentList '/P', '/UPDATE', '/R'
+  $Script:Sair = $true
+  return "Instalando a v$($info.nova). O MCHostKit fecha e abre de novo sozinho."
+}
 
 function Send-Arquivo($ctx, [string]$pasta, [string]$nome) {
   $arq = Join-Path $pasta $nome
@@ -406,6 +460,7 @@ function Invoke-Api($ctx, [string]$acao) {
       if ($r -ne 'OK') { return [ordered]@{ caminho = '' } }
       return [ordered]@{ caminho = $dlg.SelectedPath }
     }
+    'atualizar' { return (Start-AtualizacaoApp) }
     'sair' {
       if ($Script:Tarefa.rodando -and $Script:Tarefa.tipo -eq 'mover') { throw 'Espere a mudança dos saves terminar antes de fechar a Central.' }
       $Script:Sair = $true; return 'A Central foi fechada. O servidor continua como estava.' }
@@ -506,6 +561,8 @@ while ($http.IsListening -and -not $Script:Sair) {
       }
       '^/ui\.js$' { Send-Arquivo $ctx $pastaWww 'ui.js' }
       '^/i18n\.js$' { Send-Arquivo $ctx $pastaWww 'i18n.js' }
+      '^/atualizacao\.js$' { Send-Arquivo $ctx $pastaWww 'atualizacao.js' }
+      '^/api/atualizacao$' { Send-Json $ctx (Get-AtualizacaoApp) }
       '^/i18n-en\.js$' {
         # O dicionário fica em JSON (fácil de revisar); aqui vira um script para carregar antes da página.
         $arq = Join-Path $pastaWww 'i18n\en.json'

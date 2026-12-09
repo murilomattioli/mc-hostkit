@@ -567,5 +567,15 @@
   "Gravando em {1}...": "Writing to {1}...",
   "Prévia aberta para {1} no jogo.": "Preview opened for {1} in the game.",
   "Esperando o download ({1}:{2})...": "Waiting for the download ({1}:{2})...",
-  "Nenhum arquivo novo chegou em {1} minutos. Se você salvou numa pasta diferente, use Já tenho o arquivo.": "No new file arrived in {1} minutes. If you saved it to a different folder, use I already have the file."
+  "Nenhum arquivo novo chegou em {1} minutos. Se você salvou numa pasta diferente, use Já tenho o arquivo.": "No new file arrived in {1} minutes. If you saved it to a different folder, use I already have the file.",
+  "Atualizar para v{1}": "Update to v{1}",
+  "Você está na v{1}. Baixa e instala a v{2}; o servidor continua ligado.": "You have v{1}. Downloads and installs v{2}; the server stays on.",
+  "Atualizar o MCHostKit para a v{1}? O app fecha, instala e abre de novo sozinho. O servidor do Minecraft continua ligado.": "Update MCHostKit to v{1}? The app closes, installs and opens again on its own. The Minecraft server stays on.",
+  "Baixando...": "Downloading...",
+  "Instalando...": "Installing...",
+  "Instalando a v{1}. O MCHostKit fecha e abre de novo sozinho.": "Installing v{1}. MCHostKit closes and opens again on its own.",
+  "Espere a tarefa atual terminar antes de atualizar.": "Wait for the current task to finish before updating.",
+  "Não há versão nova para instalar.": "There is no new version to install.",
+  "Não deu para baixar a atualização: {1}": "Could not download the update: {1}",
+  "O download da atualização veio incompleto. Tente de novo.": "The update download was incomplete. Try again."
 }

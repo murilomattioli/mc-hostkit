@@ -30,6 +30,10 @@ header.topo { position:sticky; top:0; z-index:5; background:var(--fundo); border
 .central-nav .marca { display:inline-flex; align-items:center; gap:8px; color:#fff; font-size:16px; text-shadow:2px 2px #3f3f3f; margin-right:10px; white-space:nowrap; }
 .central-nav { position:relative; }
 .central-nav .dir { margin-left:auto; }
+/* Com o botão de atualizar visível, só ele empurra os botões da direita. */
+.central-nav .dir:not(.oculto) ~ .dir { margin-left:0; }
+.central-nav .atualizar { background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; }
+.central-nav .atualizar:disabled { opacity:.7; cursor:wait; }
 /* Menu de idioma: abre embaixo do botão, alinhado à direita. */
 .menu-idioma { position:absolute; right:0; top:calc(100% + 10px); z-index:20; display:flex; flex-direction:column; gap:4px; padding:6px; min-width:240px;
   background:#101012; border:2px solid #a0a0a0; box-shadow:4px 4px 0 #000; }
