@@ -231,8 +231,8 @@ function toast(t, erro) {
 function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function bytes(b) {
   b = +b || 0;
-  if (b >= 1073741824) return (b / 1073741824).toLocaleString('pt-BR', { maximumFractionDigits:1 }) + ' GB';
-  if (b >= 1048576) return Math.round(b / 1048576).toLocaleString('pt-BR') + ' MB';
+  if (b >= 1073741824) return (b / 1073741824).toLocaleString(I18N.locale, { maximumFractionDigits:1 }) + ' GB';
+  if (b >= 1048576) return Math.round(b / 1048576).toLocaleString(I18N.locale) + ' MB';
   if (b >= 1024) return Math.round(b / 1024) + ' KB';
   return b + ' bytes';
 }
@@ -424,7 +424,7 @@ function quando(iso) {
   if (s < 86400) return 'há ' + Math.round(s / 3600) + ' h';
   if (s < 172800) return 'ontem';
   if (s < 30 * 86400) return 'há ' + Math.round(s / 86400) + ' dias';
-  return d.toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric' });
+  return d.toLocaleDateString(I18N.locale, { day:'2-digit', month:'short', year:'numeric' });
 }
 async function carregarMundos() {
   try {
@@ -484,7 +484,7 @@ function renderMundos() {
     meta.append(el('span', '', bytes(m.bytes)));
     meta.append(el('span', 'perf', m.perfil));
     info.append(meta);
-    const qd = el('div', 'quando'); qd.append('Jogado ', el('b', '', quando(m.jogado))); if (m.jogado) qd.title = new Date(m.jogado).toLocaleString('pt-BR');
+    const qd = el('div', 'quando'); qd.append('Jogado ', el('b', '', quando(m.jogado))); if (m.jogado) qd.title = new Date(m.jogado).toLocaleString(I18N.locale);
     info.append(qd);
     topo.append(ic, info);
 

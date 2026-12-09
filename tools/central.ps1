@@ -137,7 +137,10 @@ function Send-Resposta($ctx, [int]$status, [byte[]]$corpo, [string]$tipo, [strin
 function Send-Json($ctx, $obj, [int]$status = 200) {
   Send-Resposta $ctx $status ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $obj -Depth 6 -Compress))) 'application/json; charset=utf-8'
 }
-function Send-Texto($ctx, [int]$status, [string]$txt) {
+# Páginas de aviso saem no idioma do navegador: português para quem pede pt, inglês para o resto.
+function Send-Texto($ctx, [int]$status, [string]$txt, [string]$en = '') {
+  $langs = @($ctx.Request.UserLanguages)
+  if ($en -and -not ($langs.Count -and "$($langs[0])" -like 'pt*')) { $txt = $en }
   Send-Resposta $ctx $status ([Text.Encoding]::UTF8.GetBytes($txt)) 'text/html; charset=utf-8'
 }
 
@@ -156,18 +159,23 @@ function Get-NavCentral([string]$aba) {
     $on = if ($a[0] -eq $aba) { ' class="on" aria-current="page"' } else { '' }
     $h += '<a href="/' + $a[0] + '"' + $on + ' data-dica="' + $a[3] + '" aria-label="' + $a[1] + '"><i data-ic="' + $a[2] + '"></i><span class="rot">' + $a[1] + '</span></a>'
   }
+  # Idioma: o rótulo e a dica certos vêm do i18n.js (que sabe o idioma escolhido).
+  $h += '<button type="button" class="dir" id="btIdioma" translate="no" data-dica="Switch to English" aria-label="Switch to English"><i data-ic="globo"></i><span class="rot">EN</span></button>'
   $h += '</nav>'
   return $h
 }
+# Scripts de idioma no <head> de toda página: traduzem enquanto a página é montada.
+$Script:HeadIdioma = '<script src="/i18n-en.js"></script><script src="/i18n.js"></script>'
 
 function Send-Arquivo($ctx, [string]$pasta, [string]$nome) {
   $arq = Join-Path $pasta $nome
-  if (-not (Test-Path $arq -PathType Leaf)) { Send-Texto $ctx 404 'Não encontrado.'; return }
+  if (-not (Test-Path $arq -PathType Leaf)) { Send-Texto $ctx 404 'Não encontrado.' 'Not found.'; return }
   $ext = [IO.Path]::GetExtension($arq).ToLower()
   $tipo = $Script:Tipos[$ext]; if (-not $tipo) { $tipo = 'application/octet-stream' }
   if ($ext -eq '.html') {
     $html = [IO.File]::ReadAllText($arq, [Text.Encoding]::UTF8)
     $html = ([regex]'<nav class="central-nav" data-aba="(\w+)"></nav>').Replace($html, { param($m) Get-NavCentral $m.Groups[1].Value }, 1)
+    $html = ([regex]'(<meta charset="utf-8">)').Replace($html, ('$1' + $Script:HeadIdioma), 1)
     Send-Resposta $ctx 200 ([Text.Encoding]::UTF8.GetBytes($html)) $tipo; return
   }
   # A fonte não muda: guardar no navegador evita o texto piscar a cada troca de aba.
@@ -406,10 +414,10 @@ while ($http.IsListening -and -not $Script:Sair) {
     $caminho = $req.Url.AbsolutePath.TrimEnd('/'); if (-not $caminho) { $caminho = '/' }
 
     # Só aceita o nome localhost (bloqueia sites que tentam se passar por localhost via DNS).
-    if ($hostsOk -notcontains $req.Headers['Host']) { Send-Texto $ctx 403 'Acesso negado.'; continue }
+    if ($hostsOk -notcontains $req.Headers['Host']) { Send-Texto $ctx 403 'Acesso negado.' 'Access denied.'; continue }
 
     if ($caminho -eq '/entrar') {
-      if ($req.QueryString['t'] -ne $token) { Send-Texto $ctx 403 'Link inválido. Abra a Central pelo painel do MC SplitKit.'; continue }
+      if ($req.QueryString['t'] -ne $token) { Send-Texto $ctx 403 'Link inválido. Abra a Central pelo painel do MC SplitKit.' 'Invalid link. Open the Central from the MC SplitKit panel.'; continue }
       $ctx.Response.Headers.Add('Set-Cookie', "central=$token; Path=/; HttpOnly; SameSite=Strict")
       $ir = $req.QueryString['ir']; if ($ir -notin @('/servidor', '/galeria', '/saves')) { $ir = '/servidor' }
       $ctx.Response.Redirect($ir); $ctx.Response.Close(); continue
@@ -417,7 +425,7 @@ while ($http.IsListening -and -not $Script:Sair) {
 
     $ck = $req.Cookies['central']
     if (-not $ck -or $ck.Value -ne $token) {
-      Send-Texto $ctx 401 '<body style="background:#18181b;color:#fff;font-family:sans-serif;padding:40px">Abra a Central pelo painel do MC SplitKit (botão Central).</body>'; continue
+      Send-Texto $ctx 401 '<body style="background:#18181b;color:#fff;font-family:sans-serif;padding:40px">Abra a Central pelo painel do MC SplitKit (botão Central).</body>' '<body style="background:#18181b;color:#fff;font-family:sans-serif;padding:40px">Open the Central from the MC SplitKit panel (Central button).</body>'; continue
     }
 
     if ($req.HttpMethod -eq 'POST') {
@@ -440,7 +448,7 @@ while ($http.IsListening -and -not $Script:Sair) {
       '^/galeria$' {
         # A tela é do kit (central\galeria.html); da pasta da galeria só vêm os dados.
         if (Test-Path (Join-Path $pastaGaleria 'dados.js')) { Send-Arquivo $ctx $pastaWww 'galeria.html' }
-        else { Send-Texto $ctx 404 '<body style="background:#18181b;color:#fff;font-family:sans-serif;padding:40px">A galeria ainda não foi montada neste PC.</body>' }
+        else { Send-Texto $ctx 404 '<body style="background:#18181b;color:#fff;font-family:sans-serif;padding:40px">A galeria ainda não foi montada neste PC.</body>' '<body style="background:#18181b;color:#fff;font-family:sans-serif;padding:40px">The gallery has not been set up on this PC yet.</body>' }
       }
       '^/dados\.js$' { Send-Arquivo $ctx $pastaGaleria 'dados.js' }
       '^/escaneados\.js$' {
@@ -457,7 +465,7 @@ while ($http.IsListening -and -not $Script:Sair) {
       '^/escaneados/([a-z0-9][a-z0-9\-]{0,80})/([A-Za-z0-9][A-Za-z0-9_.\-]{0,120})$' {
         # Só nomes simples (sem .. nem barras): a miniatura e o .litematic de cada construção escaneada.
         $slug = $Matches[1]; $nome = $Matches[2]
-        if ($nome -like '*..*') { Send-Texto $ctx 404 'Não encontrado.' }
+        if ($nome -like '*..*') { Send-Texto $ctx 404 'Não encontrado.' 'Not found.' }
         else {
           if ($nome -like '*.litematic') { $ctx.Response.Headers['Content-Disposition'] = "attachment; filename=`"$nome`"" }
           Send-Arquivo $ctx (Join-Path $pastaGaleria "escaneados\$slug") $nome
@@ -485,13 +493,21 @@ while ($http.IsListening -and -not $Script:Sair) {
       }
       '^/mundo-icone$' {
         $m = $Script:UltimaListaMundos | Where-Object { $_.id -eq $req.QueryString['id'] } | Select-Object -First 1
-        if ($m) { Send-Arquivo $ctx $m.caminho 'icon.png' } else { Send-Texto $ctx 404 'Não encontrado.' }
+        if ($m) { Send-Arquivo $ctx $m.caminho 'icon.png' } else { Send-Texto $ctx 404 'Não encontrado.' 'Not found.' }
       }
       '^/ui\.js$' { Send-Arquivo $ctx $pastaWww 'ui.js' }
+      '^/i18n\.js$' { Send-Arquivo $ctx $pastaWww 'i18n.js' }
+      '^/i18n-en\.js$' {
+        # O dicionário fica em JSON (fácil de revisar); aqui vira um script para carregar antes da página.
+        $arq = Join-Path $pastaWww 'i18n\en.json'
+        $json = if (Test-Path $arq) { [IO.File]::ReadAllText($arq, [Text.Encoding]::UTF8) } else { '{}' }
+        $js = 'window.I18N_EN=' + ($json -replace '</', '<\/') + ';'
+        Send-Resposta $ctx 200 ([Text.Encoding]::UTF8.GetBytes($js)) 'text/javascript; charset=utf-8'
+      }
       '^/logo\.svg$' { Send-Arquivo $ctx $pastaWww 'logo.svg' }
       '^/central\.css$' { Send-Arquivo $ctx $pastaWww 'central.css' }
       '^/api/log$' { Send-Json $ctx @{ linhas = @(Get-LogServidor 300) } }
-      default { Send-Texto $ctx 404 'Não encontrado.' }
+      default { Send-Texto $ctx 404 'Não encontrado.' 'Not found.' }
     }
   } catch {
     try { Send-Json $ctx @{ erro = $_.Exception.Message } 500 } catch { }

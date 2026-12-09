@@ -28,7 +28,18 @@ header.topo { position:sticky; top:0; z-index:5; background:var(--fundo); border
 .central-nav a:hover, .central-nav a:focus-visible, .central-nav button:hover, .central-nav button:focus-visible { outline:2px solid #fff; outline-offset:-2px; color:var(--amarelo); }
 .central-nav a.on { background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; }
 .central-nav .marca { display:inline-flex; align-items:center; gap:8px; color:#fff; font-size:16px; text-shadow:2px 2px #3f3f3f; margin-right:10px; white-space:nowrap; }
+.central-nav { position:relative; }
 .central-nav .dir { margin-left:auto; }
+/* Menu de idioma: abre embaixo do botão, alinhado à direita. */
+.menu-idioma { position:absolute; right:0; top:calc(100% + 10px); z-index:20; display:flex; flex-direction:column; gap:4px; padding:6px; min-width:240px;
+  background:#101012; border:2px solid #a0a0a0; box-shadow:4px 4px 0 #000; }
+.menu-idioma.oculto { display:none; }
+.central-nav .menu-idioma button { display:flex; align-items:center; justify-content:flex-start; gap:10px; width:100%; height:auto; min-height:34px; padding:4px 10px; text-align:left;
+  background:transparent; box-shadow:none; border:2px solid transparent; text-shadow:none; }
+.central-nav .menu-idioma button:hover, .central-nav .menu-idioma button:focus-visible { background:#38383c; outline:none; color:var(--amarelo); }
+.menu-idioma .marca-idioma { width:10px; height:10px; flex:none; border:2px solid #6f6f6f; }
+.menu-idioma [aria-checked="true"] .marca-idioma { background:var(--verde); border-color:#000; box-shadow:inset 2px 2px #9dff9d; }
+.menu-idioma p { font-size:12px; color:var(--sutil); padding:4px 8px 2px; border-top:2px solid #2c2c31; margin-top:2px; }
 /* Ícones do topo já ocupam o lugar antes de serem desenhados. */
 .central-nav i[data-ic] { display:inline-flex; width:16px; height:14px; align-items:center; flex:none; }
 @media (max-width:760px) {

@@ -30,10 +30,26 @@
   <pre id="erro"></pre>
 </main>
 <script>
+  // Idioma: o mesmo que a Central usa (escolha salva, senão o do sistema).
+  const en = (localStorage.getItem('mchk-idioma') || (navigator.language || 'pt').slice(0, 2)) !== 'pt';
+  const EN = {
+    'Abrindo a Central...': 'Opening the Central...',
+    'Abrindo a Central': 'Opening the Central',
+    'A Central não abriu. Feche o app e tente de novo.': "The Central did not open. Close the app and try again.",
+    'A Central fechou sem responder.': 'The Central closed without responding.',
+    'Não deu para iniciar o PowerShell:': 'Could not start PowerShell:',
+  };
+  const t = (s) => en && EN[s] ? EN[s] : s;
+  if (en) {
+    document.documentElement.lang = 'en';
+    document.getElementById('msg').textContent = t('Abrindo a Central...');
+    document.querySelector('.barra').setAttribute('aria-label', t('Abrindo a Central'));
+  }
   // O app chama esta função quando a Central não abre.
   window.mostrarErro = (txt) => {
+    if (en) for (const k in EN) txt = txt.split(k).join(EN[k]);
     document.getElementById('tela').classList.add('erro');
-    document.getElementById('msg').textContent = 'A Central não abriu. Feche o app e tente de novo.';
+    document.getElementById('msg').textContent = t('A Central não abriu. Feche o app e tente de novo.');
     document.getElementById('erro').textContent = txt;
   };
 </script>

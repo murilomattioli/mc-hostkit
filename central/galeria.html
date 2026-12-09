@@ -188,7 +188,7 @@ const NOMES_FONTE = { 'escaneado':'Meus escaneados', 'mcbuild':'McBuild', 'mc-sc
 const TAMS = [['P', 'Pequena', 'até 30'], ['M', 'Média', '31 a 80'], ['G', 'Grande', '81 a 200'], ['E', 'Enorme', 'mais de 200'], ['?', 'Sem medida', '']];
 const EXTRAS = [['semMod', 'Sem mods', 'Só blocos do jogo normal'], ['comInfo', 'Com medidas', 'Só as que têm tamanho conhecido']];
 const $ = id => document.getElementById(id);
-const fmt = n => n.toLocaleString('pt-BR');
+const fmt = n => n.toLocaleString(I18N.locale);
 const sel = new Set(JSON.parse(localStorage.getItem('galeriaSel') || '[]'));
 const f = { grupos:new Set(), tams:new Set(), fontes:new Set(), semMod:false, comInfo:false, soSel:false };
 

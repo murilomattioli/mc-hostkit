@@ -350,7 +350,7 @@ function btIc(cls, icone, txt, dica) {
 function quando(iso) {
   if (!iso) return '';
   const d = new Date(iso);
-  return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+  return d.toLocaleDateString(I18N.locale) + ' ' + d.toLocaleTimeString(I18N.locale, { hour:'2-digit', minute:'2-digit' });
 }
 function desde(iso) {
   const m = Math.floor((Date.now() - new Date(iso)) / 60000);
@@ -496,27 +496,33 @@ function renderConvites() {
 // Convite para o Discord (markdown do Discord). Híbrido: endereço público (domínio próprio ou playit)
 // para quem está longe, e Radmin/rede local para quem está na VPN ou na mesma casa.
 function mensagemDiscord() {
+  // O convite sai no idioma da Central (I18N.t troca o texto e encaixa os valores nos {n}).
+  const T = I18N.t;
   const c = E.config, g = E.regrasJogo || {}, s = E.servidor, v = E.versaoMc || '';
-  const MODO = { survival:'Sobrevivência', creative:'Criativo', adventure:'Aventura', spectator:'Espectador' };
-  const DIF = { peaceful:'Pacífico', easy:'Fácil', normal:'Normal', hard:'Difícil' };
+  const MODO = { survival:T('Sobrevivência'), creative:T('Criativo'), adventure:T('Aventura'), spectator:T('Espectador') };
+  const DIF = { peaceful:T('Pacífico'), easy:T('Fácil'), normal:T('Normal'), hard:T('Difícil') };
   const achar = re => E.enderecos.filter(a => re.test(a.tipo)).map(a => a.endereco);
   const publico = achar(/^Externo$/)[0] || achar(/playit/i)[0];
   const radmin = achar(/Radmin|Tailscale/i), local = achar(/Rede local/i);
-  const L = [`## 🎮 ${c.motd || 'Servidor de Minecraft'}`];
-  const resumo = [`Minecraft **${v}** (Fabric)`, g.hardcore ? '**Hardcore**' : (MODO[g.modo] || g.modo), DIF[g.dificuldade] || g.dificuldade, g.pvp ? 'PvP ligado' : 'Sem PvP', `até ${c.maxJogadores} jogadores`];
+  const L = [`## 🎮 ${c.motd || T('Servidor de Minecraft')}`];
+  const resumo = [`Minecraft **${v}** (Fabric)`, g.hardcore ? '**Hardcore**' : (MODO[g.modo] || g.modo), DIF[g.dificuldade] || g.dificuldade, g.pvp ? T('PvP ligado') : T('Sem PvP'), T('até {1} jogadores', c.maxJogadores)];
   L.push(resumo.filter(Boolean).join(' · '));
-  L.push(s.pronto ? `🟢 **Online agora** (${s.online}/${s.max})` : '🔴 Offline agora. Aviso quando ligar!');
+  L.push(s.pronto ? T('🟢 **Online agora** ({1}/{2})', s.online, s.max) : T('🔴 Offline agora. Aviso quando ligar!'));
   L.push('');
-  if (publico) L.push(`🌍 **De qualquer lugar:** \`${publico}\``);
-  if (radmin.length) L.push(`🔒 **Pelo Radmin VPN:** ${radmin.map(a => '`' + a + '`').join(' · ')}`);
-  if (local.length) L.push(`🏠 **Na mesma casa (Wi-Fi):** ${local.map(a => '`' + a + '`').join(' · ')}`);
-  L.push('', '**Como entrar**',
-    `1. Abra o Minecraft **${v}** → Multijogador → Adicionar servidor → cole o endereço`,
-    '2. Só entra quem está na lista: me mande seu nick ou peça um link de convite',
-    '3. Na 1ª vez digite `/register suaSenha suaSenha`; depois, só `/login suaSenha`',
-    '-# Entrou pelo link de convite? Use a senha que você escolheu lá: `/login suaSenha`');
+  // Com endereço público, só ele vai: Radmin e rede local confundem quem lê e o Radmin pode estar
+  // instalado sem ser usado (o adaptador fica ligado no Windows). Eles continuam em "Outros endereços".
+  if (publico) L.push(T('🌍 **De qualquer lugar:** {1}', '`' + publico + '`'));
+  else {
+    if (radmin.length) L.push(T('🔒 **Pelo Radmin VPN:** {1}', radmin.map(a => '`' + a + '`').join(' · ')));
+    if (local.length) L.push(T('🏠 **Na mesma casa (Wi-Fi):** {1}', local.map(a => '`' + a + '`').join(' · ')));
+  }
+  L.push('', T('**Como entrar**'),
+    T('1. Abra o Minecraft **{1}** → Multijogador → Adicionar servidor → cole o endereço', v),
+    T('2. Só entra quem está na lista: me mande seu nick ou peça um link de convite'),
+    T('3. Na 1ª vez digite `/register suaSenha suaSenha`; depois, só `/login suaSenha`'),
+    T('-# Entrou pelo link de convite? Use a senha que você escolheu lá: `/login suaSenha`'));
   const regras = (c.regras || '').split('\n').map(r => r.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
-  if (regras.length) L.push('', '**Regras**', ...regras.map(r => '- ' + r));
+  if (regras.length) L.push('', T('**Regras**'), ...regras.map(r => '- ' + r));
   return L.join('\n');
 }
 
