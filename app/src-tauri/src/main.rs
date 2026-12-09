@@ -40,6 +40,28 @@ fn mostrar_erro(janela: &WebviewWindow, msg: &str) {
     let _ = janela.eval(&format!("window.mostrarErro && mostrarErro({})", texto_js(msg)));
 }
 
+#[link(name = "dwmapi")]
+extern "system" {
+    fn DwmSetWindowAttribute(hwnd: *mut std::ffi::c_void, attr: u32, valor: *const u32, tamanho: u32) -> i32;
+}
+
+/// Moldura imersiva: barra de título escura com a mesma cor do topo da Central (#18181b),
+/// texto branco e borda preta, igual ao painel do MC SplitKit (Windows 10/11).
+fn aplicar_moldura(janela: &WebviewWindow) {
+    let Ok(h) = janela.hwnd() else { return };
+    let h = h.0 as *mut std::ffi::c_void;
+    let cor = |r: u32, g: u32, b: u32| r | (g << 8) | (b << 16);
+    let um: u32 = 1;
+    unsafe {
+        if DwmSetWindowAttribute(h, 20, &um, 4) != 0 {
+            DwmSetWindowAttribute(h, 19, &um, 4);
+        }
+        DwmSetWindowAttribute(h, 35, &cor(0x18, 0x18, 0x1b), 4); // barra de título
+        DwmSetWindowAttribute(h, 36, &cor(0xff, 0xff, 0xff), 4); // texto do título
+        DwmSetWindowAttribute(h, 34, &cor(0, 0, 0), 4); // borda
+    }
+}
+
 fn iniciar_central(janela: WebviewWindow, pasta: PathBuf) -> Option<Child> {
     let script = pasta.join("tools").join("central.ps1");
     let filho = Command::new("powershell.exe")
@@ -95,6 +117,7 @@ fn main() {
         .manage(Central(Mutex::new(None)))
         .setup(|app| {
             let janela = app.get_webview_window("main").expect("janela principal");
+            aplicar_moldura(&janela);
             let pasta = caminho_simples(app.path().resource_dir()?);
             let filho = iniciar_central(janela, pasta);
             *app.state::<Central>().0.lock().unwrap() = filho;
