@@ -1,0 +1,69 @@
+/* MCHostKit · base comum de todas as abas da Central (cabeçalho, cores, botões, campos, cartões).
+   Cada página só acrescenta o que é dela. */
+@font-face { font-family:Monocraft; src:url('/Monocraft.ttf') format('truetype'); font-display:block; }
+:root { --fundo:#18181b; --card:#212125; --fundo2:#18181b; --linha:#0c0c0e; --apagado:#b0b0b8; --sutil:#9a9aa2; --verde:#55ff55; --verdeEsc:#388030;
+  --amarelo:#ffffa0; --vermelho:#ff5555; --esp:14px; --topo:58px; color-scheme:dark; }
+* { box-sizing:border-box; }
+/* Espaço da barra de rolagem sempre reservado: o topo não pula de lugar entre as abas. */
+html { scrollbar-gutter:stable; background:var(--fundo); }
+/* Barra de rolagem no estilo dos botões do jogo (bloco cinza com relevo), sem setas. */
+::-webkit-scrollbar { width:12px; height:12px; }
+::-webkit-scrollbar-track { background:#0c0c0e; border-left:2px solid #000; }
+::-webkit-scrollbar-thumb { background:#6f6f6f; border:2px solid #000; box-shadow:inset 2px 2px #9d9d9d, inset -2px -2px #464646; }
+::-webkit-scrollbar-thumb:hover { background:#8a8a8a; }
+::-webkit-scrollbar-thumb:active { background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display:none; background:transparent; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-color:#6f6f6f #0c0c0e; } }
+::selection { background:var(--verdeEsc); color:#fff; }
+::placeholder { color:var(--sutil); opacity:1; }
+body { margin:0; background:var(--fundo); color:#fff; font-family:Monocraft, 'Segoe UI', sans-serif; font-size:14px; line-height:1.45; }
+a { color:var(--amarelo); text-underline-offset:3px; }
+.oculto { display:none !important; }
+
+/* Cabeçalho: igual em todas as abas, altura fixa. */
+header.topo { position:sticky; top:0; z-index:5; background:var(--fundo); border-bottom:2px solid #000; padding:0 var(--esp); height:var(--topo); display:flex; align-items:center; }
+.central-nav { display:flex; gap:6px; align-items:center; width:100%; min-width:0; }
+.central-nav a, .central-nav button { display:inline-flex; align-items:center; gap:8px; font:inherit; color:#fff; text-decoration:none; padding:0 12px; height:36px; min-height:0; cursor:pointer; white-space:nowrap;
+  border:2px solid #000; background:#6f6f6f; box-shadow:inset 2px 2px #9d9d9d, inset -2px -2px #464646; text-shadow:2px 2px #3f3f3f; }
+.central-nav a:hover, .central-nav a:focus-visible, .central-nav button:hover, .central-nav button:focus-visible { outline:2px solid #fff; outline-offset:-2px; color:var(--amarelo); }
+.central-nav a.on { background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; }
+.central-nav .marca { display:inline-flex; align-items:center; gap:8px; color:#fff; font-size:16px; text-shadow:2px 2px #3f3f3f; margin-right:10px; white-space:nowrap; }
+.central-nav .dir { margin-left:auto; }
+/* Ícones do topo já ocupam o lugar antes de serem desenhados. */
+.central-nav i[data-ic] { display:inline-flex; width:16px; height:14px; align-items:center; flex:none; }
+@media (max-width:760px) {
+  .central-nav .marca { display:none; }
+  .central-nav .rot { display:none; }
+  .central-nav a, .central-nav button { padding:0; width:40px; justify-content:center; }
+}
+
+/* Cartões e títulos */
+.card { background:var(--card); border:2px solid #000; box-shadow:inset 2px 2px #2c2c31, inset -2px -2px #111; padding:12px 14px 14px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+h2 { font-size:15px; font-weight:normal; margin:0; text-shadow:2px 2px #3f3f3f; display:flex; align-items:center; gap:8px; min-height:24px; }
+h2 > i.ic { color:var(--apagado); }
+p, .det { color:var(--apagado); margin:0; line-height:1.5; }
+.linha { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.vazio { color:var(--sutil); padding:6px 0; }
+
+/* Campos */
+input[type=text], input[type=search], input[type=number], select, textarea {
+  font:inherit; color:#fff; background:#000; border:2px solid #a0a0a0; padding:6px 8px; outline:none; min-width:0; caret-color:var(--amarelo); }
+input:focus, select:focus, textarea:focus { border-color:var(--amarelo); }
+input:disabled { border-color:#3a3a40; color:var(--sutil); }
+
+/* Botões no estilo do jogo */
+button {
+  font:inherit; color:#fff; cursor:pointer; padding:6px 12px; border:2px solid #000; min-height:34px;
+  background:#6f6f6f; box-shadow:inset 2px 2px #9d9d9d, inset -2px -2px #464646; text-shadow:2px 2px #3f3f3f; user-select:none; }
+button:hover, button:focus-visible { outline:2px solid #fff; outline-offset:-2px; color:var(--amarelo); }
+button:not(:disabled):active { transform:translateY(1px); }
+button.verde { background:var(--verdeEsc); box-shadow:inset 2px 2px #5aa04c, inset -2px -2px #255a1f; }
+button.vermelho { background:#8b2a2a; box-shadow:inset 2px 2px #b04a4a, inset -2px -2px #5a1a1a; }
+button:disabled { background:#2c2c2c; box-shadow:none; color:#7c7c84; text-shadow:none; cursor:default; outline:none; }
+button.mini { padding:3px 10px; font-size:12px; min-height:28px; }
+button.grande { padding:10px 16px; }
+@media (pointer:coarse) { button, button.mini { min-height:40px; } button.mini.so-ic { min-width:40px; } }
+
+#toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#000; border:2px solid var(--verde); padding:8px 14px; display:none; z-index:30; max-width:90vw; }
+#toast.erro { border-color:var(--vermelho); }
+@media (prefers-reduced-motion:reduce) { button:not(:disabled):active { transform:none; } }
