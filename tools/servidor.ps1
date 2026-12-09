@@ -132,14 +132,6 @@ function Install-Servidor([string]$mc, [scriptblock]$progresso) {
     Get-Arquivo $m.Url $dest $m.Sha1
   }
 
-  # Mod Companheiros (NPCs): se estiver no jogo, vai para o servidor também.
-  $comp = Get-ChildItem (Join-Path $mc 'mods') -Filter 'companheiros-*.jar' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-  if ($comp) {
-    & $progresso 'Copiando o mod Companheiros...'
-    Get-ChildItem (Join-Path $d 'mods') -Filter 'companheiros-*.jar' -ErrorAction SilentlyContinue | Remove-Item -Force
-    Copy-Item $comp.FullName (Join-Path $d "mods\$($comp.Name)") -Force
-  }
-
   & $progresso 'Configurando...'
   # A Central só chama esta função depois que o usuário marca que aceita o EULA do Minecraft.
   [IO.File]::WriteAllText((Join-Path $d 'eula.txt'), "# Aceito pelo usuário na Central do MC SplitKit (https://aka.ms/MinecraftEULA)`neula=true`n")
@@ -175,17 +167,6 @@ function Start-Servidor([string]$mc) {
     $novo = $t -replace '(?m)^session-timeout=.*$', 'session-timeout=-1'
     if ($novo -ne $t) { [IO.File]::WriteAllText($ea, $novo, [Text.UTF8Encoding]::new($false)) }
   }
-  # Mod Companheiros: se o Minecraft deste PC tem uma versão mais nova, o servidor passa a usar a mesma
-  # (cliente e servidor com versões diferentes = tela B e outros recursos não funcionam).
-  try {
-    $modsSrv = Join-Path $d 'mods'
-    $doSrv = @(Get-ChildItem $modsSrv -Filter 'companheiros*.jar' -ErrorAction SilentlyContinue)
-    $doCli = Get-ChildItem (Join-Path $mc 'mods') -Filter 'companheiros*.jar' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if ($doSrv.Count -and $doCli -and ($doSrv | Where-Object { $_.LastWriteTime -lt $doCli.LastWriteTime -and (Get-FileHash $_.FullName).Hash -ne (Get-FileHash $doCli.FullName).Hash })) {
-      foreach ($v in $doSrv) { Move-Item $v.FullName (Join-Path $d "$($v.Name).antigo") -Force }
-      Copy-Item $doCli.FullName (Join-Path $modsSrv $doCli.Name) -Force
-    }
-  } catch { }
   $java =Resolve-JavaMinecraft $mc 'java-runtime-epsilon'
   $mem = [Math]::Max(1024, [int]$c.memoriaMB)
   $si = New-Object Diagnostics.ProcessStartInfo($java, "-Xms1024M -Xmx$($mem)M -jar fabric-server-launch.jar nogui")

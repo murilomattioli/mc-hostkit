@@ -30,7 +30,7 @@ Hospede um servidor de Minecraft Java Edition para os amigos no seu próprio PC 
 - Links de convite: o amigo escolhe o nick e uma senha numa página, e já entra na lista do servidor.
 - Lista todos os mundos do PC, mostra qual o servidor abre e troca o mundo com um clique.
 - Backups de mundos, guardados na pasta de dados do kit.
-- Galeria com milhares de construções para mandar direto para o jogo.
+- Galeria com milhares de construções, com links para baixar.
 - Funciona no celular: a Central se ajusta a telas estreitas.
 
 ## Requisitos
@@ -70,7 +70,7 @@ Todos os mundos do PC num lugar só, com busca, ordem e filtro por perfil. O mun
 
 ### Galeria
 
-Links para milhares de construções publicadas em outros sites, com filtros por tipo e tamanho. Você baixa cada arquivo no site original. **Adicionar ao jogo** guarda a construção no menu **Construções** do mod, para usar no jogo. Você escolhe a pasta e as tags antes.
+Links para milhares de construções publicadas em outros sites, com filtros por tipo e tamanho. Você baixa cada arquivo no site original.
 
 ![Aba Galeria](docs/img/hostkit-galeria.png)
 
@@ -106,7 +106,6 @@ flowchart LR
 | `tools/servidor.ps1` | Servidor dedicado: instalação, mods, ligar e desligar. |
 | `tools/playit.ps1` | Túnel do playit.gg. |
 | `tools/convites.ps1` | Links e página de convite. |
-| `tools/construcoes.ps1` | Construções mandadas pela galeria. |
 | `tools/common.ps1`, `tools/mover-saves.ps1` | Funções compartilhadas, copiadas do [MC SplitKit](https://github.com/murilomattioli/mc-splitkit). |
 | `central/` | Páginas e interface compartilhada da Central. |
 
@@ -165,7 +164,7 @@ Minecraft é uma marca da Mojang Synergies AB. "MC" é usado só para dizer com 
 ### Galeria
 
 - A Galeria é uma lista de links para construções publicadas em outros sites. As construções são dos autores e continuam nesses sites.
-- Você baixa cada arquivo no site original. **Adicionar ao jogo** só copia o arquivo que você baixou para a pasta do mod no seu PC.
+- Você baixa cada arquivo no site original.
 - Confira a licença de cada construção antes de compartilhar ou publicar.
 
 ### Seus dados

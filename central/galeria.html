@@ -86,8 +86,6 @@ button.estrela[aria-pressed="true"] { background:var(--verdeEsc); box-shadow:ins
 .medidas span { font-size:11px; height:20px; display:inline-flex; align-items:center; padding:0 6px; background:#2c2c31; color:#ddd; }
 .medidas .fmt { background:transparent; color:var(--sutil); box-shadow:inset 0 0 0 1px #3a3a40; }
 /* Rodapé: ação principal ocupando a largura toda, sempre na mesma linha de baixo. */
-.obra .mandar:hover { background:var(--verdeEsc); }
-.obra .mandar { margin:auto -12px 0 !important; align-self:stretch; justify-content:center; height:36px; padding:0 12px; font-size:12px;
   border-width:2px 0 0; border-color:#000; }
 .corpo > :nth-last-child(2) { margin-bottom:6px; }
 .chip { display:inline-flex; align-items:center; font-size:12px; padding:3px 8px; cursor:pointer; background:#3a3a40; color:#fff; }
@@ -337,6 +335,5 @@ $('maxLado').oninput = () => { clearTimeout(espera); espera = setTimeout(render,
 $('ordem').onchange = render;
 salvarSel(); render();
 </script>
-<script src="/mandar.js"></script>
 </body>
 </html>

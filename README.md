@@ -30,7 +30,7 @@ Host a Minecraft Java Edition server for your friends on your own Windows PC. Ev
 - Invite links: your friend picks a nick and a password on a web page and is added to the server list.
 - Lists every world on the PC, shows which one the server opens and switches it with one click.
 - World backups, stored in the kit data folder.
-- A gallery with thousands of builds to send straight to the game.
+- A gallery with thousands of builds, with links to download them.
 - Works on phones: the Central adapts to narrow screens.
 
 > The app is in Portuguese for now. This README uses the English meaning of each label.
@@ -72,7 +72,7 @@ All the worlds on the PC in one place, with search, sorting and a filter by prof
 
 ### Gallery
 
-Links to thousands of builds published on other sites, with filters by type and size. You download each file on the original site. **Add to the game** saves the build in the mod's **Builds** menu, ready to use in the game. You choose the folder and the tags first.
+Links to thousands of builds published on other sites, with filters by type and size. You download each file on the original site.
 
 ![Gallery tab](docs/img/hostkit-galeria.png)
 
@@ -108,7 +108,6 @@ flowchart LR
 | `tools/servidor.ps1` | Dedicated server: install, mods, start and stop. |
 | `tools/playit.ps1` | playit.gg tunnel. |
 | `tools/convites.ps1` | Invite links and invite page. |
-| `tools/construcoes.ps1` | Builds sent from the gallery. |
 | `tools/common.ps1`, `tools/mover-saves.ps1` | Shared functions, copied from [MC SplitKit](https://github.com/murilomattioli/mc-splitkit). |
 | `central/` | Pages and shared UI of the Central. |
 
@@ -167,7 +166,7 @@ Minecraft is a trademark of Mojang Synergies AB. "MC" is used only to describe w
 ### Gallery
 
 - The Gallery is a list of links to builds published on other sites. The builds belong to their authors and stay on those sites.
-- You download each file on the original site. **Add to the game** only copies the file you downloaded into the mod folder on your PC.
+- You download each file on the original site.
 - Check the license of each build before you share or publish it.
 
 ### Your data

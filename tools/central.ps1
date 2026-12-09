@@ -6,7 +6,6 @@ param([switch]$Abrir, [switch]$Imprimir)
 . "$PSScriptRoot\common.ps1"
 . "$PSScriptRoot\servidor.ps1"
 . "$PSScriptRoot\mover-saves.ps1"
-. "$PSScriptRoot\construcoes.ps1"
 . "$PSScriptRoot\convites.ps1"
 
 $cfgSrv = Read-ServidorConfig
@@ -84,37 +83,6 @@ function Start-PlayitAtivacao {
   }).AddArgument($PSScriptRoot).AddArgument($Script:Playit).AddArgument([int]$c.porta).AddArgument([bool](Get-ProcessoServidor))
   [void]$ps.BeginInvoke()
   $Script:PlayitPs = $ps
-}
-
-# ---------- "Mandar pro jogo": importa construções da galeria (pode esperar o download, então roda à parte) ----------
-$Script:Importar = [hashtable]::Synchronized(@{ rodando = $false; fase = ''; titulo = ''; texto = ''; erro = ''; cancelar = $false; resultado = $null })
-$Script:ImportarPs = $null
-
-function Start-Importacao([string]$modo, $info, [string]$pasta, [string]$jogador, [string]$arquivo) {
-  if ($Script:Importar.rodando) { throw "Espere terminar: $($Script:Importar.titulo)." }
-  $st = $Script:Importar
-  $st.rodando = $true; $st.fase = $modo; $st.titulo = [string]$info.titulo; $st.texto = 'Começando...'; $st.erro = ''; $st.cancelar = $false; $st.resultado = $null
-  if ($Script:ImportarPs) { $Script:ImportarPs.Dispose() }
-  $ps = [powershell]::Create()
-  [void]$ps.AddScript({
-    param($tools, $st, $mc, $modo, $info, $pasta, $jogador, $arquivo)
-    try {
-      . "$tools\common.ps1"; . "$tools\servidor.ps1"; . "$tools\construcoes.ps1"
-      if ($modo -eq 'site') {
-        $desde = Get-Date
-        Start-Process ([string]$info.url)
-        $arquivo = Wait-DownloadConstrucao $desde 10 $st
-        $st.fase = 'importando'
-      }
-      $st.resultado = Import-ConstrucaoArquivo $mc $arquivo $info $pasta $jogador { param($t) $st.texto = $t }
-      $st.fase = 'pronto'; $st.texto = ''
-    } catch {
-      $st.fase = if ($_.Exception.Message -eq 'Cancelado.') { 'cancelado' } else { 'erro' }
-      $st.erro = if ($st.fase -eq 'erro') { $_.Exception.Message } else { '' }; $st.texto = ''
-    } finally { $st.rodando = $false }
-  }).AddArgument($PSScriptRoot).AddArgument($st).AddArgument($mc).AddArgument($modo).AddArgument($info).AddArgument($pasta).AddArgument($jogador).AddArgument($arquivo)
-  [void]$ps.BeginInvoke()
-  $Script:ImportarPs = $ps
 }
 
 # ---------- convites: página pública (Cloudflare) só enquanto houver convite aberto ----------
@@ -367,51 +335,6 @@ function Invoke-Api($ctx, [string]$acao) {
       Start-ServicoConvites
       return 'Tentando de novo...'
     }
-    'construcoes-info' {
-      return [ordered]@{
-        pastas = @(Get-PastasConstrucoes $mc)
-        destinos = @(Get-RaizesConstrucoes $mc | ForEach-Object { $_.nome })
-        servidorLigado = [bool](Get-ProcessoServidor)
-        jogadores = @(if (Get-ProcessoServidor) { (Get-EstadoServidor).jogadores })
-      }
-    }
-    'construcao-mandar' {
-      $modo = [string]$q.modo
-      if ($modo -notin @('escaneado', 'site', 'arquivo')) { throw 'Modo inválido.' }
-      $pasta = ConvertTo-PastaRelativa ([string]$q.pasta)
-      $jog = ([string]$q.jogador).Trim(); if ($jog -and -not (Test-NomeJogador $jog)) { throw 'Nome de jogador inválido.' }
-      $info = [pscustomobject]@{ titulo = [string]$q.titulo; autor = [string]$q.autor; fonte = [string]$q.fonte; url = ''; img = ''; tags = @($q.tags | ForEach-Object { [string]$_ }); miniaturaArquivo = ''; nomeArquivo = '' }
-      if (-not $info.titulo) { $info.titulo = 'Construção' }
-      $arquivo = ''
-      $rx = '^escaneados/([a-z0-9][a-z0-9\-]{0,80})/([A-Za-z0-9][A-Za-z0-9_.\-]{0,120})$'
-      if ($modo -eq 'escaneado') {
-        # Caminho montado aqui a partir do slug validado, nunca o que veio do navegador.
-        if ([string]$q.url -notmatch $rx -or $Matches[2] -like '*..*') { throw 'Construção escaneada inválida.' }
-        $arquivo = Join-Path $pastaGaleria "escaneados\$($Matches[1])\$($Matches[2])"
-        if (-not (Test-Path -LiteralPath $arquivo)) { throw 'O arquivo escaneado não existe mais.' }
-        if ([string]$q.img -match $rx -and $Matches[2] -notlike '*..*') { $info.miniaturaArquivo = Join-Path $pastaGaleria "escaneados\$($Matches[1])\$($Matches[2])" }
-      } else {
-        if ([string]$q.url -notmatch '^https?://[^\s"<>]+$') { throw 'Link inválido.' }
-        $info.url = [string]$q.url
-        if ([string]$q.img -match '^https?://[^\s"<>]+$') { $info.img = [string]$q.img }
-      }
-      if ($modo -eq 'arquivo') {
-        Add-Type -AssemblyName System.Windows.Forms
-        $dono = New-Object Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0; StartPosition = 'CenterScreen' }
-        $dono.Show(); $dono.Activate()
-        $dlg = New-Object Windows.Forms.OpenFileDialog -Property @{ Title = "Escolha o arquivo de: $($info.titulo)"; Filter = 'Construções (*.litematic;*.schem;*.nbt;*.zip)|*.litematic;*.schem;*.nbt;*.zip'; InitialDirectory = (Get-PastaDownloads) }
-        $r = $dlg.ShowDialog($dono); $dono.Close()
-        if ($r -ne 'OK') { return 'Nada escolhido.' }
-        $arquivo = $dlg.FileName
-      }
-      Start-Importacao $modo $info $pasta $jog $arquivo
-      return $(if ($modo -eq 'site') { 'Abri a página do site. Baixe o arquivo lá; eu pego o arquivo sozinho quando ele chegar.' } else { 'Importando...' })
-    }
-    'construcao-cancelar' {
-      if (-not $Script:Importar.rodando) { throw 'Nada para cancelar.' }
-      $Script:Importar.cancelar = $true
-      return 'Cancelando...'
-    }
     'abrir-pasta' {
       $qual = if ($q.qual -eq 'backups') { Get-PastaBackups } else { Get-PastaServidor }
       New-Item -ItemType Directory -Force -Path $qual | Out-Null
@@ -564,11 +487,6 @@ while ($http.IsListening -and -not $Script:Sair) {
         $m = $Script:UltimaListaMundos | Where-Object { $_.id -eq $req.QueryString['id'] } | Select-Object -First 1
         if ($m) { Send-Arquivo $ctx $m.caminho 'icon.png' } else { Send-Texto $ctx 404 'Não encontrado.' }
       }
-      '^/api/importar$' {
-        $s = $Script:Importar
-        Send-Json $ctx ([ordered]@{ rodando = $s.rodando; fase = $s.fase; titulo = $s.titulo; texto = $s.texto; erro = $s.erro; resultado = $s.resultado })
-      }
-      '^/mandar\.js$' { Send-Arquivo $ctx $pastaWww 'mandar.js' }
       '^/ui\.js$' { Send-Arquivo $ctx $pastaWww 'ui.js' }
       '^/logo\.svg$' { Send-Arquivo $ctx $pastaWww 'logo.svg' }
       '^/central\.css$' { Send-Arquivo $ctx $pastaWww 'central.css' }
